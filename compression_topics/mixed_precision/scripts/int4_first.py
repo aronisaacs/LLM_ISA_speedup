@@ -73,19 +73,19 @@ def _scores(path: Path, metric: str) -> dict:
     return out
 
 
-def summary(gsm8k_limit: int) -> None:
+def summary(gsm8k_limit: int, folder: Path | None = None, kvs=KVS) -> None:
     """Per task: dense score, then each finished variant's paired difference from dense on the same
     questions, its standard error, and how many questions only dense / only the variant got right."""
-    folder = ROOT / RESULTS
+    folder = ROOT / RESULTS if folder is None else folder
     for task in tasks(gsm8k_limit):
         metric = METRICS[task["tasks"][0]]
-        logs = {tag: folder / f"{task['file']}_{tag}.samples.jsonl" for tag, _ in KVS}
+        logs = {tag: folder / f"{task['file']}_{tag}.samples.jsonl" for tag, _ in kvs}
         if not logs["dense"].exists():
             print(f"{task['name_task']}: dense not finished")
             continue
         dense = _scores(logs["dense"], metric)
         print(f"{task['name_task']}  ({len(dense)} questions, {metric})  dense {sum(dense.values()) / len(dense):.3f}")
-        for tag, _ in KVS[1:]:
+        for tag, _ in kvs[1:]:
             if not logs[tag].exists():
                 print(f"  {tag}: not finished")
                 continue

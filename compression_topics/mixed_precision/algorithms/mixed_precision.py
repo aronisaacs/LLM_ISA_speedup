@@ -1,4 +1,4 @@
-"""Mixed-precision KV fake quantization, step 1: plain int4 (llama.cpp's q4_0 block), and int3 / int2. Post-RoPE, K and V.
+"""Mixed-precision KV fake quantization: plain int4 (llama.cpp's q4_0 block), int3 / int2, and per-block int8 outliers. Post-RoPE, K and V.
 
 The format of the gem5 int4 kernel (KV_compression_simulations ``aron/methods/quantization/int4_attend.h``),
 which quantizes its cache with ggml's ``quantize_row_q4_0_ref``: per token and KV head, blocks of 32
@@ -14,8 +14,13 @@ Every token is quantized when written (no exact window), as the kernel's cache i
 runs on the rebuilt values in the model's dtype (bf16), so each value is rounded once more, to bf16
 instead of the kernel's F16.
 
-``outliers`` (dynamic FP16 outliers per vector) is the mixed-precision step and is not written yet;
-only 0 is accepted.
+``block_outliers`` (mixed precision; Aron, 2026-12-06): per block, the k values of largest magnitude
+(first index on ties) are stored apart as int8 codes on the block's own scale, each with a 5-bit
+position; their slots hold the code for 0. The scale then comes from the largest remaining value, so
+the other 32 - k values get finer steps. A feature reads back as ``(code - n) * d_f16``, plus
+``o * d_f16`` at an outlier's position, ``o = clamp(floor(x / d_f16 + 0.5), -127, 127)`` (int8 reaches
+127 / n times the largest remaining value: 15.9x int4, 31.8x int3, 63.5x int2). If the remaining
+values are all zero, ``d = max |outlier| / 127``. Bits per value: ``bits + (16 + 13 k) / 32``.
 """
 
 from __future__ import annotations
@@ -33,36 +38,65 @@ def apply(
     layer_idx: int,
     target: str,
     bits: int = 4,
-    outliers: int = 0,
+    block_outliers: int = 0,
     **_unused,
 ) -> torch.Tensor:
     del layer_idx, _unused
-    validate({"bits": bits, "outliers": outliers})
+    validate({"bits": bits, "block_outliers": block_outliers})
     if target not in {"k", "v"}:
         raise ValueError(f"mixed_precision target must be 'k' or 'v', got {target!r}")
-    return block_roundtrip(tensor, int(bits))
+    return block_roundtrip(tensor, int(bits), int(block_outliers))
 
 
-def block_roundtrip(tensor: torch.Tensor, bits: int = 4) -> torch.Tensor:
+def bits_per_value(bits: int, block_outliers: int = 0) -> float:
+    """Codes, the F16 scale, and per outlier an int8 code and a 5-bit position, per value."""
+    return bits + (16 + 13 * block_outliers) / BLOCK
+
+
+def block_roundtrip(tensor: torch.Tensor, bits: int = 4, block_outliers: int = 0) -> torch.Tensor:
     """Quantize the last dim to q4_0-style blocks of ``bits``-bit codes and read it back, in the input's dtype."""
+    rebuilt, _ = _roundtrip(tensor, bits, block_outliers)
+    return rebuilt
+
+
+def outlier_clip_rate(tensor: torch.Tensor, bits: int, block_outliers: int) -> float:
+    """Share of outliers whose int8 code saturates at +-127 (diagnostic)."""
+    _, clipped = _roundtrip(tensor, bits, block_outliers)
+    return clipped
+
+
+def _roundtrip(tensor: torch.Tensor, bits: int, block_outliers: int) -> tuple[torch.Tensor, float]:
     half = 1 << (bits - 1)  # 8 for q4_0
     dim = tensor.shape[-1]
     if dim % BLOCK:
         raise ValueError(f"q4_0 needs the last dim to be a multiple of {BLOCK}, got {dim}")
     x = tensor.float().reshape(*tensor.shape[:-1], dim // BLOCK, BLOCK)
-    first_largest = x.abs().argmax(dim=-1, keepdim=True)  # first index on ties, as the C loop's strict <
-    d = x.gather(-1, first_largest) / -float(half)
+    rest, slots = x, None
+    if block_outliers:
+        slots = x.abs().argsort(dim=-1, descending=True, stable=True)[..., :block_outliers]
+        rest = x.scatter(-1, slots, 0.0)
+    first_largest = rest.abs().argmax(dim=-1, keepdim=True)  # first index on ties, as the C loop's strict <
+    d = rest.gather(-1, first_largest) / -float(half)
+    if block_outliers:  # remaining values all zero: the scale serves the outliers alone
+        d = torch.where(d == 0, x.gather(-1, slots).abs().amax(-1, keepdim=True) / 127.0, d)
     inverse = torch.where(d != 0, 1.0 / d, torch.zeros_like(d))
-    codes = torch.floor(x * inverse + (half + 0.5)).clamp(max=2 * half - 1)  # (int8_t) truncation of a value >= 0.5 is floor
-    rebuilt = (codes - half) * d.half().float()
-    return rebuilt.reshape(tensor.shape).to(tensor.dtype)
+    codes = torch.floor(rest * inverse + (half + 0.5)).clamp(max=2 * half - 1)  # (int8_t) truncation of a value >= 0.5 is floor
+    d16 = d.half().float()
+    rebuilt = (codes - half) * d16
+    clipped = 0.0
+    if block_outliers:
+        raw = torch.floor(x.gather(-1, slots) / torch.where(d16 != 0, d16, torch.ones_like(d16)) + 0.5)
+        raw = torch.where(d16 != 0, raw, torch.zeros_like(raw))
+        clipped = (raw.abs() > 127).float().mean().item()
+        rebuilt = rebuilt.scatter(-1, slots, raw.clamp(-127, 127) * d16)
+    return rebuilt.reshape(tensor.shape).to(tensor.dtype), clipped
 
 
 def validate(options: dict) -> None:
     if int(options.get("bits", 4)) not in (2, 3, 4):
         raise ValueError("mixed_precision: bits must be 4 (q4_0), 3 or 2")
-    if int(options.get("outliers", 0)) != 0:
-        raise ValueError("mixed_precision: outliers are not written yet; only outliers=0")
+    if int(options.get("block_outliers", 0)) not in (0, 1, 2):
+        raise ValueError("mixed_precision: block_outliers must be 0, 1 or 2")
 
 
 METHODS["mixed_precision"] = apply

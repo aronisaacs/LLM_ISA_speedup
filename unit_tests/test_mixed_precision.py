@@ -8,7 +8,7 @@ import numpy as np
 import torch
 
 from catalog.compressions import mixed_precision
-from compression_topics.mixed_precision.algorithms.mixed_precision import apply
+from compression_topics.mixed_precision.algorithms.mixed_precision import apply, bits_per_value, outlier_clip_rate
 from compression_topics.mixed_precision.scripts.int4_first import run
 from engine.kv_compress.methods import validate_options
 
@@ -29,6 +29,33 @@ def _ggml_q4_0_roundtrip(row: np.ndarray) -> np.ndarray:
             x = np.float32(v * inv)
             code = min(15, int(np.float32(x + np.float32(8.5))))
             out[start + j] = np.float32((code - 8) * d16)
+    return out
+
+
+def _outlier_block(block: np.ndarray, bits: int, k: int) -> np.ndarray:
+    """One block with k int8 outliers, written out scalar by scalar from the format's description."""
+    n = 1 << (bits - 1)
+    block = block.astype(np.float32)
+    order = sorted(range(32), key=lambda j: (-abs(block[j]), j))  # largest first, first index on ties
+    slots = order[:k]
+    rest = block.copy()
+    rest[slots] = 0
+    amax, vmax = np.float32(0), np.float32(0)
+    for v in rest:
+        if amax < abs(v):
+            amax, vmax = abs(v), v
+    d = np.float32(vmax / np.float32(-n))
+    if d == 0:
+        d = np.float32(max(abs(block[j]) for j in slots) / np.float32(127))
+    inv = np.float32(1) / d if d else np.float32(0)
+    d16 = np.float32(np.float16(d))
+    out = np.empty(32, dtype=np.float32)
+    for j, v in enumerate(rest):
+        code = min(2 * n - 1, int(np.floor(np.float32(np.float32(v * inv) + np.float32(n + 0.5)))))
+        out[j] = np.float32((code - n) * d16)
+    for j in slots:
+        o = max(-127, min(127, int(np.floor(block[j] / d16 + np.float32(0.5)))))
+        out[j] = np.float32(o * d16)
     return out
 
 
@@ -63,13 +90,45 @@ class Int4Tests(unittest.TestCase):
         self.assertLess(errors[0], errors[1])
         self.assertLess(errors[1], errors[2])
 
+    def test_block_outliers_match_the_scalar_description(self):
+        torch.manual_seed(2)
+        x = torch.randn(3, 2, 128) * torch.logspace(-2, 1, 128)
+        x[0, 0, 5] = 40.0  # a block with one large outlier
+        x[0, 1, 32:64] = 0
+        x[0, 1, 40] = 3.0  # remaining values all zero: d from the outlier
+        for bits in (4, 3, 2):
+            for k in (1, 2):
+                got = apply(x, layer_idx=0, target="k", bits=bits, block_outliers=k).numpy()
+                want = np.stack([_outlier_block(b, bits, k) for b in x.reshape(-1, 32).numpy()]).reshape(x.shape)
+                np.testing.assert_allclose(got, want, rtol=0, atol=1e-6)
+
+    def test_outliers_cut_error_on_heavy_tails(self):
+        torch.manual_seed(3)
+        x = torch.distributions.StudentT(3.0).sample((64, 128))  # heavy tails, like K's outlier channels
+        for bits in (3, 2):
+            errors = [((apply(x, layer_idx=0, target="k", bits=bits, block_outliers=k) - x).norm() / x.norm()).item()
+                      for k in (0, 1, 2)]
+            self.assertLess(errors[1], errors[0])
+            self.assertLess(errors[2], errors[1])
+        self.assertLess(outlier_clip_rate(x, 2, 1), 0.05)
+
+    def test_bits_per_value(self):
+        self.assertEqual(bits_per_value(4), 4.5)
+        self.assertAlmostEqual(bits_per_value(3, 1), 3.90625)
+        self.assertAlmostEqual(bits_per_value(2, 2), 3.3125)
+
     def test_options(self):
         validate_options("mixed_precision", {"bits": 4})
         validate_options("mixed_precision", {"bits": 2})
         with self.assertRaises(ValueError):
             validate_options("mixed_precision", {"bits": 1})
+        validate_options("mixed_precision", {"bits": 3, "block_outliers": 2})
+        with self.assertRaises(ValueError):
+            validate_options("mixed_precision", {"block_outliers": 3})
         with self.assertRaises(ValueError):
             validate_options("mixed_precision", {"outliers": 4})
+        self.assertNotIn("block_outliers", mixed_precision()["pipeline"][0])  # int4_first identities unchanged
+        self.assertEqual(mixed_precision(bits=3, block_outliers=1)["pipeline"][0]["block_outliers"], 1)
         with self.assertRaises(ValueError):
             validate_options("mixed_precision", {"window": 32})
         self.assertEqual(mixed_precision()["pipeline"][0]["bits"], 4)
@@ -87,3 +146,12 @@ class Int4Tests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class OutliersRunTests(unittest.TestCase):
+    def test_dense_first_then_four_variants(self):
+        from compression_topics.mixed_precision.scripts.outliers_first import run as outliers_run
+        configurations = outliers_run(400)["configurations"]
+        self.assertEqual(len(configurations), 15)
+        self.assertTrue(all(c["name"].endswith("_dense") for c in configurations[:3]))
+        self.assertTrue(all(c["log_samples"] for c in configurations))
