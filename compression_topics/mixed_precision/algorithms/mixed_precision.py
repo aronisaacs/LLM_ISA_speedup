@@ -17,10 +17,11 @@ instead of the kernel's F16.
 ``block_outliers`` (mixed precision; Aron, 2026-12-06): per block, the k values of largest magnitude
 (first index on ties) are stored apart as int8 codes on the block's own scale, each with a 5-bit
 position; their slots hold the code for 0. The scale then comes from the largest remaining value, so
-the other 32 - k values get finer steps. A feature reads back as ``(code - n) * d_f16``, plus
-``o * d_f16`` at an outlier's position, ``o = clamp(floor(x / d_f16 + 0.5), -127, 127)`` (int8 reaches
-127 / n times the largest remaining value: 15.9x int4, 31.8x int3, 63.5x int2). If the remaining
-values are all zero, ``d = max |outlier| / 127``. Bits per value: ``bits + (16 + 13 k) / 32``.
+the other 32 - k values get finer steps. The scale grows only as far as the int8 code needs:
+``|d| = max(|largest remaining| / n, max |outlier| / 127)`` (sign as q4_0's), so an outlier never clips
+(Aron, 2026-12-06: CodeLlama layer-0 V has outliers above 16x the second-largest value). A feature
+reads back as ``(code - n) * d_f16``, plus ``o * d_f16`` at an outlier's position,
+``o = clamp(floor(x / d_f16 + 0.5), -127, 127)``. Bits per value: ``bits + (16 + 13 k) / 32``.
 """
 
 from __future__ import annotations
@@ -60,7 +61,7 @@ def block_roundtrip(tensor: torch.Tensor, bits: int = 4, block_outliers: int = 0
 
 
 def outlier_clip_rate(tensor: torch.Tensor, bits: int, block_outliers: int) -> float:
-    """Share of outliers whose int8 code saturates at +-127 (diagnostic)."""
+    """Share of outliers whose int8 code saturates at +-127 (diagnostic; only F16 rounding of d can cause it)."""
     _, clipped = _roundtrip(tensor, bits, block_outliers)
     return clipped
 
@@ -77,8 +78,9 @@ def _roundtrip(tensor: torch.Tensor, bits: int, block_outliers: int) -> tuple[to
         rest = x.scatter(-1, slots, 0.0)
     first_largest = rest.abs().argmax(dim=-1, keepdim=True)  # first index on ties, as the C loop's strict <
     d = rest.gather(-1, first_largest) / -float(half)
-    if block_outliers:  # remaining values all zero: the scale serves the outliers alone
-        d = torch.where(d == 0, x.gather(-1, slots).abs().amax(-1, keepdim=True) / 127.0, d)
+    if block_outliers:  # the scale grows until the largest outlier fits in int8 (also when the rest is all zero)
+        need = x.gather(-1, slots).abs().amax(-1, keepdim=True) / 127.0
+        d = torch.where(d.abs() < need, need * torch.where(d < 0, -1.0, 1.0), d)
     inverse = torch.where(d != 0, 1.0 / d, torch.zeros_like(d))
     codes = torch.floor(rest * inverse + (half + 0.5)).clamp(max=2 * half - 1)  # (int8_t) truncation of a value >= 0.5 is floor
     d16 = d.half().float()

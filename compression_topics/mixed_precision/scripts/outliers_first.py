@@ -1,16 +1,15 @@
 #!/usr/bin/env python3
-"""Do per-block int8 outliers rescue int3 and int2? Llama 3.1 8B-Instruct, every layer's K and V.
+"""How much of plain int4's loss do 1 or 2 int8 values per 32 recover? Llama 3.1 8B-Instruct, every layer's K and V.
 
-Per 32-value block, the 1 or 2 largest values are stored apart as int8 codes on the block scale
-with 5-bit positions, so the scale comes from the largest remaining value (``mixed_precision``
-``block_outliers``). Variants, bits per value (plain int4 = 4.5):
-
-  int3 + 1 outlier  3.91      int3 + 2 outliers  4.31
-  int2 + 1 outlier  2.91      int2 + 2 outliers  3.31
+Per 32-value block, the 1 or 2 largest values are stored apart as int8 codes on the block scale with
+5-bit positions, so the scale comes from the largest remaining value (``mixed_precision``
+``block_outliers``; the scale grows only if an outlier would not fit in int8). Bits per value:
+int4 4.50, int4 + 1 int8 4.91, int4 + 2 int8 5.31 (Aron, 2026-12-06: int4 only, no int3 / int2).
 
 Same tasks and subset as int4_first.py (C-Eval 5-shot and HumanEval-instruct in full, the first 400
-GSM8K questions), and dense again with per-question logs, so every comparison is paired. The study
-has its own results.json (``--results-root`` = its folder): the dense rows repeat recorded runs.
+GSM8K questions). Dense and plain int4 run again with per-question logs, so every comparison is
+paired. The study has its own results.json (``--results-root`` = its folder): the dense and int4 rows
+repeat recorded runs.
 
   python compression_topics/mixed_precision/scripts/outliers_first.py              # run (resumes)
   python compression_topics/mixed_precision/scripts/outliers_first.py --summary    # paired table
@@ -35,7 +34,7 @@ from compression_topics.mixed_precision.algorithms.mixed_precision import bits_p
 from compression_topics.mixed_precision.scripts.int4_first import summary as paired_summary, tasks  # noqa: E402
 
 RESULTS = "compression_topics/mixed_precision/figures/outliers_first"
-LEVELS = ((3, 1), (3, 2), (2, 1), (2, 2))  # (bits, outliers per block)
+LEVELS = ((4, 0), (4, 1), (4, 2))  # (bits, int8 outliers per block)
 KVS = (("dense", DENSE),
        *((f"int{b}_o{k}", mixed_precision(bits=b, block_outliers=k)) for b, k in LEVELS))
 
@@ -64,7 +63,7 @@ def main() -> None:
     folder = ROOT / RESULTS
     if args.summary:
         print("bits per value: " + ", ".join(f"int{b}_o{k} {bits_per_value(b, k):.2f}" for b, k in LEVELS)
-              + " (plain int4 4.50)")
+              + " (dense 16)")
         paired_summary(args.gsm8k_limit, folder=folder, kvs=KVS)
         return
     from engine.eval_runner.progress import mirror_terminal

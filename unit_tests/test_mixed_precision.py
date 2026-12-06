@@ -45,8 +45,9 @@ def _outlier_block(block: np.ndarray, bits: int, k: int) -> np.ndarray:
         if amax < abs(v):
             amax, vmax = abs(v), v
     d = np.float32(vmax / np.float32(-n))
-    if d == 0:
-        d = np.float32(max(abs(block[j]) for j in slots) / np.float32(127))
+    need = np.float32(max(abs(block[j]) for j in slots) / np.float32(127))
+    if abs(d) < need:
+        d = need if d >= 0 else -need
     inv = np.float32(1) / d if d else np.float32(0)
     d16 = np.float32(np.float16(d))
     out = np.empty(32, dtype=np.float32)
@@ -94,6 +95,7 @@ class Int4Tests(unittest.TestCase):
         torch.manual_seed(2)
         x = torch.randn(3, 2, 128) * torch.logspace(-2, 1, 128)
         x[0, 0, 5] = 40.0  # a block with one large outlier
+        x[1, 0, 70] = 1e4  # an outlier far above 16x the rest: the scale grows so int8 holds it
         x[0, 1, 32:64] = 0
         x[0, 1, 40] = 3.0  # remaining values all zero: d from the outlier
         for bits in (4, 3, 2):
@@ -110,7 +112,12 @@ class Int4Tests(unittest.TestCase):
                       for k in (0, 1, 2)]
             self.assertLess(errors[1], errors[0])
             self.assertLess(errors[2], errors[1])
-        self.assertLess(outlier_clip_rate(x, 2, 1), 0.05)
+        spiky = torch.randn(256, 128)
+        spiky[:, 7] = 1e3  # 1000x the rest in every first block
+        for bits in (4, 3, 2):
+            self.assertEqual(outlier_clip_rate(spiky, bits, 1), 0.0)
+            y = apply(spiky, layer_idx=0, target="k", bits=bits, block_outliers=1)
+            self.assertLess((y[:, 7] - spiky[:, 7]).abs().max().item() / 1e3, 0.005)
 
     def test_bits_per_value(self):
         self.assertEqual(bits_per_value(4), 4.5)
@@ -149,9 +156,11 @@ if __name__ == "__main__":
 
 
 class OutliersRunTests(unittest.TestCase):
-    def test_dense_first_then_four_variants(self):
+    def test_dense_first_then_int4_variants(self):
         from compression_topics.mixed_precision.scripts.outliers_first import run as outliers_run
         configurations = outliers_run(400)["configurations"]
-        self.assertEqual(len(configurations), 15)
+        self.assertEqual(len(configurations), 12)
+        self.assertEqual(configurations[-1]["kv"]["pipeline"][0], {"method": "mixed_precision", "k_layers": "all",
+                                                                   "v_layers": "all", "bits": 4, "block_outliers": 2})
         self.assertTrue(all(c["name"].endswith("_dense") for c in configurations[:3]))
         self.assertTrue(all(c["log_samples"] for c in configurations))
