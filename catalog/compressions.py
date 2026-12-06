@@ -70,6 +70,15 @@ def quantize(k_layers="all", v_layers="all", bits=8, group=32):
     return _step("quantize", k_layers, v_layers, bits=int(bits), group=int(group))
 
 
+def mixed_precision(k_layers="all", v_layers="all", bits=4):
+    """int4 KV as llama.cpp's q4_0 block (per token, 32 features, F16 scale; 4.5 bits per value). Post-RoPE.
+
+    Every token is quantized when written (no exact window), as the gem5 int4 kernel's cache.
+    Dynamic FP16 outliers (the mixed-precision part) are not written yet.
+    """
+    return _step("mixed_precision", k_layers, v_layers, bits=int(bits))
+
+
 # Calibrated outlier channels for Llama 3.1 8B (compression_topics/turboquant_mse/scripts/calibrate_outliers.py).
 TURBOQUANT_OUTLIER_TABLE = "compression_topics/turboquant_mse/calibration/llama31_8b_outliers.json"
 
