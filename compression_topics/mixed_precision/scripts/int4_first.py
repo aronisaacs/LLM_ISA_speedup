@@ -2,7 +2,10 @@
 """Does plain int4 on every layer hurt Llama 3.1 8B-Instruct on the contract tasks? Quick check.
 
 Dense and int4 (llama.cpp's q4_0 block on every layer's K and V, every token, no exact window;
-4.5 bits per value) on C-Eval 5-shot, GSM8K and HumanEval-instruct. For turnaround, GSM8K runs its
+4.5 bits per value), then int3 and int2 (the same block with 3- / 2-bit codes; 3.5 / 2.5 bits per
+value) on C-Eval 5-shot, GSM8K and HumanEval-instruct. Dense and int4 come first in the run list
+(each GPU walks every Nth run in order), so their rows finish before any int3 / int2 run starts on
+that GPU; ``--summary`` shows whatever has finished. For turnaround, GSM8K runs its
 first ``--gsm8k-limit`` questions (lm-eval's ``limit``: the first N, the same N for both); C-Eval and
 HumanEval run in full. Dense runs on the same subset, and every run logs per-question scores, so
 the summary is a paired comparison (questions dense got right and int4 wrong, and the reverse).
@@ -32,7 +35,9 @@ from catalog.tasks import CEVAL_VALID_5SHOT, GSM8K_20PCT, HUMANEVAL_INSTRUCT  # 
 RESULTS = "compression_topics/mixed_precision/figures/int4_first"
 METRICS = {"gsm8k": "exact_match,flexible-extract", "humaneval_instruct": "pass@1,create_test",
            "ceval-valid": "acc,none"}
-KVS = (("dense", DENSE), ("int4", mixed_precision()))
+KVS = (("dense", DENSE), ("int4", mixed_precision(bits=4)), ("int3", mixed_precision(bits=3)),
+       ("int2", mixed_precision(bits=2)))
+FIRST = ("dense", "int4")  # every task's dense and int4 run before any int3 / int2 run
 
 
 def tasks(gsm8k_limit: int) -> list[dict]:
@@ -42,16 +47,18 @@ def tasks(gsm8k_limit: int) -> list[dict]:
 
 def run(gsm8k_limit: int) -> dict:
     configurations = []
-    for task in tasks(gsm8k_limit):
-        extra = {key: value for key, value in task.items() if key not in {"name_task", "file"}}
-        for tag, kv in KVS:
-            configurations.append({
-                "name": f"llama31_{task['name_task']}_mp_{tag}",
-                "kv": kv,
-                "output_path": f"{RESULTS}/{task['file']}_{tag}.json",
-                "log_samples": True,
-                **extra,
-            })
+    phases = ([kv for kv in KVS if kv[0] in FIRST], [kv for kv in KVS if kv[0] not in FIRST])
+    for phase in phases:
+        for task in tasks(gsm8k_limit):
+            extra = {key: value for key, value in task.items() if key not in {"name_task", "file"}}
+            for tag, kv in phase:
+                configurations.append({
+                    "name": f"llama31_{task['name_task']}_mp_{tag}",
+                    "kv": kv,
+                    "output_path": f"{RESULTS}/{task['file']}_{tag}.json",
+                    "log_samples": True,
+                    **extra,
+                })
     return {"model": "hf", "batch_size": BATCH_SIZE, "model_args": LLAMA31_8B, "configurations": configurations}
 
 
@@ -67,26 +74,30 @@ def _scores(path: Path, metric: str) -> dict:
 
 
 def summary(gsm8k_limit: int) -> None:
+    """Per task: dense score, then each finished variant's paired difference from dense on the same
+    questions, its standard error, and how many questions only dense / only the variant got right."""
     folder = ROOT / RESULTS
-    print(f"{'task':<20}{'n':>6}{'dense':>8}{'int4':>8}{'diff':>8}{'  dense-only / int4-only right':>32}")
     for task in tasks(gsm8k_limit):
         metric = METRICS[task["tasks"][0]]
-        logs = [folder / f"{task['file']}_{tag}.samples.jsonl" for tag, _ in KVS]
-        if not all(log.exists() for log in logs):
-            print(f"{task['name_task']:<20} not run yet")
+        logs = {tag: folder / f"{task['file']}_{tag}.samples.jsonl" for tag, _ in KVS}
+        if not logs["dense"].exists():
+            print(f"{task['name_task']}: dense not finished")
             continue
-        dense, int4 = (_scores(log, metric) for log in logs)
-        common = sorted(set(dense) & set(int4))
-        n = len(common)
-        a = sum(dense[k] for k in common) / n
-        b = sum(int4[k] for k in common) / n
-        only_dense = sum(1 for k in common if dense[k] > int4[k])
-        only_int4 = sum(1 for k in common if int4[k] > dense[k])
-        # paired standard error of the difference (per-question differences)
-        diffs = [int4[k] - dense[k] for k in common]
-        se = math.sqrt(sum((x - (b - a)) ** 2 for x in diffs) / (n - 1) / n) if n > 1 else float("nan")
-        print(f"{task['name_task']:<20}{n:>6}{a:>8.3f}{b:>8.3f}{b - a:>+8.3f}  (±{se:.3f})"
-              f"{only_dense:>10} / {only_int4}")
+        dense = _scores(logs["dense"], metric)
+        print(f"{task['name_task']}  ({len(dense)} questions, {metric})  dense {sum(dense.values()) / len(dense):.3f}")
+        for tag, _ in KVS[1:]:
+            if not logs[tag].exists():
+                print(f"  {tag}: not finished")
+                continue
+            other = _scores(logs[tag], metric)
+            common = sorted(set(dense) & set(other))
+            n = len(common)
+            diffs = [other[k] - dense[k] for k in common]
+            mean = sum(diffs) / n
+            se = math.sqrt(sum((x - mean) ** 2 for x in diffs) / (n - 1) / n) if n > 1 else float("nan")
+            score = sum(other[k] for k in common) / n
+            print(f"  {tag}: {score:.3f}  diff {mean:+.3f} ± {se:.3f}   only dense right {sum(x < 0 for x in diffs)},"
+                  f" only {tag} right {sum(x > 0 for x in diffs)}")
 
 
 def main() -> None:

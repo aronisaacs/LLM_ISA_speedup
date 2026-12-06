@@ -48,8 +48,26 @@ class Int4Tests(unittest.TestCase):
         self.assertEqual(y.dtype, torch.bfloat16)
         self.assertLess(((y.float() - x.float()).norm() / x.float().norm()).item(), 0.15)
 
+    def test_three_and_two_bits(self):
+        torch.manual_seed(1)
+        x = torch.randn(4, 128)
+        for bits, levels in ((3, range(-4, 4)), (2, range(-2, 2))):
+            y = apply(x, layer_idx=0, target="v", bits=bits).reshape(4, 4, 32)
+            blocks = x.reshape(4, 4, 32)
+            first = blocks.abs().argmax(-1, keepdim=True)
+            d = (blocks.gather(-1, first) / -(1 << (bits - 1))).half().float()
+            codes = y / d
+            self.assertTrue(torch.allclose(codes, codes.round(), atol=1e-4))
+            self.assertTrue(set(codes.round().int().unique().tolist()) <= set(levels))
+        errors = [((apply(x, layer_idx=0, target="v", bits=b) - x).norm() / x.norm()).item() for b in (4, 3, 2)]
+        self.assertLess(errors[0], errors[1])
+        self.assertLess(errors[1], errors[2])
+
     def test_options(self):
         validate_options("mixed_precision", {"bits": 4})
+        validate_options("mixed_precision", {"bits": 2})
+        with self.assertRaises(ValueError):
+            validate_options("mixed_precision", {"bits": 1})
         with self.assertRaises(ValueError):
             validate_options("mixed_precision", {"outliers": 4})
         with self.assertRaises(ValueError):
@@ -58,9 +76,12 @@ class Int4Tests(unittest.TestCase):
 
     def test_run_pairs_dense_and_int4_on_the_same_subset(self):
         configurations = run(400)["configurations"]
-        self.assertEqual(len(configurations), 6)
+        self.assertEqual(len(configurations), 12)
+        tags = [c["name"].rsplit("_", 1)[1] for c in configurations]
+        self.assertEqual(set(tags[:6]), {"dense", "int4"})  # dense and int4 before any int3 / int2
+        self.assertEqual(set(tags[6:]), {"int3", "int2"})
         gsm8k = [c for c in configurations if c["tasks"] == ["gsm8k"]]
-        self.assertEqual([c["limit"] for c in gsm8k], [400, 400])
+        self.assertEqual([c["limit"] for c in gsm8k], [400] * 4)
         self.assertTrue(all(c["log_samples"] for c in configurations))
 
 

@@ -73,6 +73,8 @@ def quantize(k_layers="all", v_layers="all", bits=8, group=32):
 def mixed_precision(k_layers="all", v_layers="all", bits=4):
     """int4 KV as llama.cpp's q4_0 block (per token, 32 features, F16 scale; 4.5 bits per value). Post-RoPE.
 
+    ``bits`` 3 / 2: the same block with 3- / 2-bit codes (our own format; 3.5 / 2.5 bits per value).
+
     Every token is quantized when written (no exact window), as the gem5 int4 kernel's cache.
     Dynamic FP16 outliers (the mixed-precision part) are not written yet.
     """
