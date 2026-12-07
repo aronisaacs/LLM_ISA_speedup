@@ -78,7 +78,6 @@ def mixed_precision(k_layers="all", v_layers="all", bits=4, block_outliers=0):
     5-bit positions (+13 bits per outlier per 32 values); written only when set.
 
     Every token is quantized when written (no exact window), as the gem5 int4 kernel's cache.
-    Dynamic FP16 outliers (the mixed-precision part) are not written yet.
     """
     extra = {"block_outliers": int(block_outliers)} if block_outliers else {}
     return _step("mixed_precision", k_layers, v_layers, bits=int(bits), **extra)
