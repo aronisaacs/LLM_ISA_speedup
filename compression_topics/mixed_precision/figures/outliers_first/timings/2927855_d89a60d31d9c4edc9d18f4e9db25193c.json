@@ -1,0 +1,51 @@
+{
+  "name": "llama31_humaneval_instruct_mpo_int4_o0",
+  "run": "/tmp/tmpv337ov0t.json",
+  "worker": 0,
+  "simulation": {
+    "pretrained": "meta-llama/Llama-3.1-8B-Instruct",
+    "dtype": "bfloat16",
+    "model_options": {},
+    "model": "hf",
+    "evaluation_options": {},
+    "tasks": [
+      "humaneval_instruct"
+    ],
+    "num_fewshot": 0,
+    "limit": null,
+    "gen_kwargs": null,
+    "apply_chat_template": true,
+    "kv": {
+      "pipeline": [
+        {
+          "method": "mixed_precision",
+          "k_layers": "all",
+          "v_layers": "all",
+          "bits": 4
+        }
+      ]
+    }
+  },
+  "host": "DGX-host-01",
+  "machine": "x86_64",
+  "pid": 2927855,
+  "slurm_job_id": "3101",
+  "visible_gpus": "0",
+  "cpu_threads": null,
+  "started_at": "2026-12-06T19:28:27.923364+00:00",
+  "status": "complete",
+  "phases": {
+    "model_load_or_reuse": 0.0004331488162279129,
+    "evaluation": 488.94261355511844
+  },
+  "elapsed_seconds": 488.9499085005373,
+  "device": "cuda",
+  "model_reloaded": false,
+  "samples": {
+    "humaneval_instruct": {
+      "original": 164,
+      "effective": 164
+    }
+  },
+  "finished_at": "2026-12-06T19:36:36.873233+00:00"
+}

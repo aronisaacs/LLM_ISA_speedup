@@ -1,0 +1,54 @@
+{
+  "name": "qwen_humaneval_instruct_mpo_int4_o2",
+  "run": "/tmp/tmp708tn2xp.json",
+  "worker": 3,
+  "simulation": {
+    "pretrained": "Qwen/Qwen3.5-9B",
+    "dtype": "bfloat16",
+    "model_options": {
+      "enable_thinking": false
+    },
+    "model": "hf",
+    "evaluation_options": {},
+    "tasks": [
+      "humaneval_instruct"
+    ],
+    "num_fewshot": 0,
+    "limit": null,
+    "gen_kwargs": null,
+    "apply_chat_template": true,
+    "kv": {
+      "pipeline": [
+        {
+          "method": "mixed_precision",
+          "k_layers": "all",
+          "v_layers": "all",
+          "bits": 4,
+          "block_outliers": 2
+        }
+      ]
+    }
+  },
+  "host": "DGX-host-01",
+  "machine": "x86_64",
+  "pid": 1371486,
+  "slurm_job_id": "3135",
+  "visible_gpus": "3",
+  "cpu_threads": null,
+  "started_at": "2026-12-07T13:42:06.237664+00:00",
+  "status": "complete",
+  "phases": {
+    "model_load_or_reuse": 0.000467764213681221,
+    "evaluation": 728.2423152811825
+  },
+  "elapsed_seconds": 728.2502895966172,
+  "device": "cuda",
+  "model_reloaded": false,
+  "samples": {
+    "humaneval_instruct": {
+      "original": 164,
+      "effective": 164
+    }
+  },
+  "finished_at": "2026-12-07T13:54:14.487902+00:00"
+}
