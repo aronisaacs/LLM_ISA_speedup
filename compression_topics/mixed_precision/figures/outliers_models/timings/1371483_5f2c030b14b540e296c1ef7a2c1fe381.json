@@ -1,0 +1,51 @@
+{
+  "name": "codellama_humaneval_mpo_int4_o0",
+  "run": "/tmp/tmp708tn2xp.json",
+  "worker": 0,
+  "simulation": {
+    "pretrained": "codellama/CodeLlama-7b-hf",
+    "dtype": "bfloat16",
+    "model_options": {},
+    "model": "hf",
+    "evaluation_options": {},
+    "tasks": [
+      "humaneval_codellama"
+    ],
+    "num_fewshot": 0,
+    "limit": null,
+    "gen_kwargs": null,
+    "apply_chat_template": false,
+    "kv": {
+      "pipeline": [
+        {
+          "method": "mixed_precision",
+          "k_layers": "all",
+          "v_layers": "all",
+          "bits": 4
+        }
+      ]
+    }
+  },
+  "host": "DGX-host-01",
+  "machine": "x86_64",
+  "pid": 1371483,
+  "slurm_job_id": "3135",
+  "visible_gpus": "0",
+  "cpu_threads": null,
+  "started_at": "2026-12-07T14:11:09.044985+00:00",
+  "status": "complete",
+  "phases": {
+    "model_load_or_reuse": 5.05839510075748,
+    "evaluation": 798.3721348624676
+  },
+  "elapsed_seconds": 803.4616352450103,
+  "device": "cuda",
+  "model_reloaded": true,
+  "samples": {
+    "humaneval_codellama": {
+      "original": 164,
+      "effective": 164
+    }
+  },
+  "finished_at": "2026-12-07T14:24:32.506577+00:00"
+}

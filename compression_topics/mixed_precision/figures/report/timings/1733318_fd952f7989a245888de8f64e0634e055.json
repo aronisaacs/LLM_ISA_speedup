@@ -1,0 +1,56 @@
+{
+  "name": "qwen_gsm8k_mp_int4_o1",
+  "run": "/tmp/tmp2aplftc7.json",
+  "worker": 1,
+  "simulation": {
+    "pretrained": "Qwen/Qwen3.5-9B",
+    "dtype": "bfloat16",
+    "model_options": {
+      "enable_thinking": false
+    },
+    "model": "hf",
+    "evaluation_options": {},
+    "tasks": [
+      "gsm8k"
+    ],
+    "num_fewshot": 0,
+    "limit": null,
+    "gen_kwargs": {
+      "max_gen_toks": 512
+    },
+    "apply_chat_template": true,
+    "kv": {
+      "pipeline": [
+        {
+          "method": "mixed_precision",
+          "k_layers": "all",
+          "v_layers": "all",
+          "bits": 4,
+          "block_outliers": 1
+        }
+      ]
+    }
+  },
+  "host": "DGX-host-01",
+  "machine": "x86_64",
+  "pid": 1733318,
+  "slurm_job_id": "3149",
+  "visible_gpus": "1",
+  "cpu_threads": null,
+  "started_at": "2026-12-07T15:01:35.690139+00:00",
+  "status": "complete",
+  "phases": {
+    "model_load_or_reuse": 14.269255174323916,
+    "evaluation": 4014.2485720440745
+  },
+  "elapsed_seconds": 4028.5423009321094,
+  "device": "cuda",
+  "model_reloaded": true,
+  "samples": {
+    "gsm8k": {
+      "original": 1319,
+      "effective": 1319
+    }
+  },
+  "finished_at": "2026-12-07T16:08:44.232386+00:00"
+}

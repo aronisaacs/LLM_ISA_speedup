@@ -1,0 +1,54 @@
+{
+  "name": "llama_gsm8k_mp_int4_o1",
+  "run": "/tmp/tmp2aplftc7.json",
+  "worker": 3,
+  "simulation": {
+    "pretrained": "meta-llama/Llama-3.1-8B-Instruct",
+    "dtype": "bfloat16",
+    "model_options": {},
+    "model": "hf",
+    "evaluation_options": {},
+    "tasks": [
+      "gsm8k"
+    ],
+    "num_fewshot": 0,
+    "limit": null,
+    "gen_kwargs": {
+      "max_gen_toks": 512
+    },
+    "apply_chat_template": true,
+    "kv": {
+      "pipeline": [
+        {
+          "method": "mixed_precision",
+          "k_layers": "all",
+          "v_layers": "all",
+          "bits": 4,
+          "block_outliers": 1
+        }
+      ]
+    }
+  },
+  "host": "DGX-host-01",
+  "machine": "x86_64",
+  "pid": 1733320,
+  "slurm_job_id": "3149",
+  "visible_gpus": "3",
+  "cpu_threads": null,
+  "started_at": "2026-12-07T15:01:35.609911+00:00",
+  "status": "complete",
+  "phases": {
+    "model_load_or_reuse": 13.367801826447248,
+    "evaluation": 3501.4482739418745
+  },
+  "elapsed_seconds": 3514.836735488847,
+  "device": "cuda",
+  "model_reloaded": true,
+  "samples": {
+    "gsm8k": {
+      "original": 1319,
+      "effective": 1319
+    }
+  },
+  "finished_at": "2026-12-07T16:00:10.446599+00:00"
+}
