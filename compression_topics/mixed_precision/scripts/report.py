@@ -39,13 +39,12 @@ if str(ROOT) not in sys.path:
 from catalog.compressions import DENSE, mixed_precision  # noqa: E402
 from catalog.models import BATCH_SIZE, CODELLAMA_7B, LLAMA31_8B, QWEN35_9B  # noqa: E402
 from catalog.tasks import CEVAL_VALID_5SHOT, GSM8K_20PCT, HUMANEVAL_CODELLAMA, HUMANEVAL_INSTRUCT  # noqa: E402
-from compression_topics.mixed_precision.algorithms.mixed_precision import bits_per_value  # noqa: E402
-from compression_topics.mixed_precision.scripts.int4_first import _scores  # noqa: E402
+from compression_topics.mixed_precision.algorithms.mixed_precision import BITS_PER_VALUE, BITS_PER_VALUE_STORED  # noqa: E402
 
 RESULTS = "compression_topics/mixed_precision/figures/report"
 METRICS = {"gsm8k": "exact_match,flexible-extract", "humaneval_instruct": "pass@1,create_test",
            "humaneval_codellama": "pass@1,create_test", "ceval-valid": "acc,none"}
-KVS = (("dense", DENSE), ("int4_o1", mixed_precision(bits=4, block_outliers=1)))
+KVS = (("dense", DENSE), ("int4_o1", mixed_precision()))
 MODELS = {"llama": LLAMA31_8B, "qwen": QWEN35_9B, "codellama": CODELLAMA_7B}
 GSM8K = {**GSM8K_20PCT, "file": "gsm8k"}  # the full test set (GSM8K_20PCT's name is historical)
 # Slowest first, arranged so that each of 4 GPUs gets one long GSM8K run and a similar total.
@@ -70,11 +69,22 @@ def run() -> dict:
     return {"model": "hf", "batch_size": BATCH_SIZE, "configurations": configurations}
 
 
+def _scores(path: Path, metric: str) -> dict:
+    """(task, doc_id) -> score from a samples log (one JSON line per task, question and filter)."""
+    name, filt = metric.split(",")
+    out = {}
+    for line in path.read_text().splitlines():
+        row = json.loads(line)
+        if row["filter"] == filt and name in row["metrics"]:
+            out[(row["task"], row["doc_id"])] = float(row["metrics"][name])
+    return out
+
+
 def summary() -> None:
     """Per model-task: dense, int4 + 1, the paired difference (± one standard error) and how many
     questions only dense / only int4 + 1 got right."""
     folder = ROOT / RESULTS
-    print(f"int4 + 1 int8 per block: {bits_per_value(4, 1):.2f} bits per value (5.0 as stored), dense 16")
+    print(f"int4 + 1 int8 per block: {BITS_PER_VALUE:.2f} bits per value ({BITS_PER_VALUE_STORED:.1f} as stored), dense 16")
     for model, task in sorted(ORDER, key=lambda item: list(MODELS).index(item[0])):
         metric = METRICS[task["tasks"][0]]
         logs = {tag: folder / f"{model}_{task['file']}_{tag}.samples.jsonl" for tag, _ in KVS}
