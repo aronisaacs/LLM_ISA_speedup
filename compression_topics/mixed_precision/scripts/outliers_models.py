@@ -6,6 +6,10 @@ Variants: dense, int4 + 1 int8 per block (4.91 bits; the format the gem5 kernel 
 shows whether the model loses anything without outliers; + 2 shows whether a second outlier (which
 would change the gem5 metadata layout) helps (Aron, 2026-12-07). The query stays at full precision.
 
+No calibration, no exact window, no exact prompt attention (Aron, 2026-12-07): every layer gets the same
+format, each block's outliers are chosen when its token is written, and every token, prompt included,
+is stored and attended to quantized.
+
 Tasks as the vector / spatial reruns (``kl_greedy/scripts/rerun.py``): Qwen3.5-9B (thinking off; only
 its 8 full-attention layers have a KV cache, so only those are quantized) on GSM8K (first 400), C-Eval
 5-shot and HumanEval-instruct; CodeLlama 7B (base) on HumanEval with its body-indent prompt. Every run
