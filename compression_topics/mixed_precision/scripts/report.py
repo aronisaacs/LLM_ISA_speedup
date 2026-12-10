@@ -9,6 +9,10 @@ format, each block's outlier is chosen when its token is written, and every toke
 stored and attended to quantized. The query stays at full precision. Plain int4 and a second outlier
 per block are not reported (Aron, 2026-12-07).
 
+``int4_o1_q8`` (Aron, 2026-12-10): the same format with every attention layer's post-RoPE query also
+rounded to int8 per 32 features (F32 scale), as the DQ4ODOT kernel reads it. Added to the same study, so
+the dense and int4 + 1 rows of job 3149 are reused (``--skip-existing``) and only these 7 runs are new.
+
 Models and tasks as the vector / spatial reruns (``kl_greedy/scripts/rerun.py``), full datasets:
 Llama 3.1 8B-Instruct and Qwen3.5-9B (thinking off; only its 8 full-attention layers have a KV cache)
 on GSM8K, HumanEval-instruct and C-Eval 5-shot; CodeLlama 7B (base) on HumanEval with its body-indent
@@ -44,7 +48,9 @@ from compression_topics.mixed_precision.algorithms.mixed_precision import BITS_P
 RESULTS = "compression_topics/mixed_precision/figures/report"
 METRICS = {"gsm8k": "exact_match,flexible-extract", "humaneval_instruct": "pass@1,create_test",
            "humaneval_codellama": "pass@1,create_test", "ceval-valid": "acc,none"}
-KVS = (("dense", DENSE), ("int4_o1", mixed_precision()))
+KVS = (("dense", DENSE), ("int4_o1", mixed_precision()), ("int4_o1_q8", mixed_precision(query_int8=True)))
+# Paired comparisons in --summary: (baseline tag, compared tag).
+PAIRS = (("dense", "int4_o1"), ("dense", "int4_o1_q8"), ("int4_o1", "int4_o1_q8"))
 MODELS = {"llama": LLAMA31_8B, "qwen": QWEN35_9B, "codellama": CODELLAMA_7B}
 GSM8K = {**GSM8K_20PCT, "file": "gsm8k"}  # the full test set (GSM8K_20PCT's name is historical)
 # Slowest first, arranged so that each of 4 GPUs gets one long GSM8K run and a similar total.
@@ -81,26 +87,29 @@ def _scores(path: Path, metric: str) -> dict:
 
 
 def summary() -> None:
-    """Per model-task: dense, int4 + 1, the paired difference (± one standard error) and how many
-    questions only dense / only int4 + 1 got right."""
+    """Per model-task and pair (PAIRS): both scores, the paired difference (± one standard error) and how
+    many questions only one side got right."""
     folder = ROOT / RESULTS
-    print(f"int4 + 1 int8 per block: {BITS_PER_VALUE:.2f} bits per value ({BITS_PER_VALUE_STORED:.1f} as stored), dense 16")
+    print(f"int4 + 1 int8 per block: {BITS_PER_VALUE:.2f} bits per value ({BITS_PER_VALUE_STORED:.1f} as stored), dense 16;"
+          " int4_o1_q8 also rounds the query to int8")
     for model, task in sorted(ORDER, key=lambda item: list(MODELS).index(item[0])):
         metric = METRICS[task["tasks"][0]]
         logs = {tag: folder / f"{model}_{task['file']}_{tag}.samples.jsonl" for tag, _ in KVS}
-        missing = [tag for tag, path in logs.items() if not path.exists()]
-        if missing:
-            print(f"{model:9s} {task['name_task']:18s} not finished: {', '.join(missing)}")
-            continue
-        dense, other = _scores(logs["dense"], metric), _scores(logs["int4_o1"], metric)
-        common = sorted(set(dense) & set(other))
-        n = len(common)
-        diffs = [other[k] - dense[k] for k in common]
-        mean = sum(diffs) / n
-        se = math.sqrt(sum((x - mean) ** 2 for x in diffs) / (n - 1) / n) if n > 1 else float("nan")
-        print(f"{model:9s} {task['name_task']:18s} n={n:5d}  dense {sum(dense[k] for k in common) / n:.3f}"
-              f"  int4+1 {sum(other[k] for k in common) / n:.3f}  diff {100 * mean:+.1f} ± {100 * se:.1f} pts"
-              f"   only dense right {sum(x < 0 for x in diffs)}, only int4+1 right {sum(x > 0 for x in diffs)}")
+        for base, other in PAIRS:
+            label = f"{model:9s} {task['name_task']:18s} {other} vs {base}"
+            missing = [tag for tag in (base, other) if not logs[tag].exists()]
+            if missing:
+                print(f"{label}: not finished: {', '.join(missing)}")
+                continue
+            a, b = _scores(logs[base], metric), _scores(logs[other], metric)
+            common = sorted(set(a) & set(b))
+            n = len(common)
+            diffs = [b[k] - a[k] for k in common]
+            mean = sum(diffs) / n
+            se = math.sqrt(sum((x - mean) ** 2 for x in diffs) / (n - 1) / n) if n > 1 else float("nan")
+            print(f"{label}: n={n:5d}  {base} {sum(a[k] for k in common) / n:.3f}  {other} {sum(b[k] for k in common) / n:.3f}"
+                  f"  diff {100 * mean:+.1f} ± {100 * se:.1f} pts   only {base} right {sum(x < 0 for x in diffs)},"
+                  f" only {other} right {sum(x > 0 for x in diffs)}")
 
 
 def main() -> None:

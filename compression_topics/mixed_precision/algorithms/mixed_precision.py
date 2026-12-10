@@ -17,13 +17,17 @@ Bits per value: 4 + (16 + 8 + 5) / 32 = 4.91 packed exactly, 5.0 as the kernel s
 bytes + 4 metadata bytes per block). Every token is quantized when written (no exact window, no
 calibration). Attention then runs on the rebuilt values in the model's dtype (bf16), so each value
 is rounded once more, to bf16 instead of the kernel's F16.
+
+``query_int8`` (for the DQ4ODOT kernel, Aron 2026-12-10): the post-RoPE query of every attention layer is
+also rounded to int8, per block of 32 features with an F32 scale (``query_int8_roundtrip``). Off by default,
+so earlier runs keep their identity.
 """
 
 from __future__ import annotations
 
 import torch
 
-from engine.kv_compress.methods import METHODS, OPTION_VALIDATORS
+from engine.kv_compress.methods import METHODS, OPTION_VALIDATORS, QUERY_TRANSFORMS
 
 BLOCK = 32  # QK4_0
 BITS_PER_VALUE = 4 + (16 + 8 + 5) / BLOCK  # codes, F16 scale, int8 outlier, 5-bit position
@@ -31,8 +35,8 @@ BITS_PER_VALUE_STORED = 5.0  # 20 bytes per 32 values
 
 
 def apply(tensor: torch.Tensor, *, layer_idx: int, target: str, bits: int = 4, block_outliers: int = 1,
-          **_unused) -> torch.Tensor:
-    del layer_idx, _unused
+          query_int8: bool = False, **_unused) -> torch.Tensor:
+    del layer_idx, query_int8, _unused
     validate({"bits": bits, "block_outliers": block_outliers})
     if target not in {"k", "v"}:
         raise ValueError(f"mixed_precision target must be 'k' or 'v', got {target!r}")
@@ -73,11 +77,37 @@ def _roundtrip(tensor: torch.Tensor) -> tuple[torch.Tensor, float]:
     return rebuilt.reshape(tensor.shape).to(tensor.dtype), clipped
 
 
+def query_int8_roundtrip(query: torch.Tensor) -> torch.Tensor:
+    """The query as DQ4ODOT reads it: int8 per block of 32 features (per token and head), read back.
+
+    As llama.cpp's ``quantize_row_q8_0_ref`` but with the scale kept in F32: ``d = amax / 127``,
+    ``q = roundf(x / d)`` (ties away from zero), 0 for an all-zero block. Read back as ``q * d`` in the
+    input's dtype.
+    """
+    dim = query.shape[-1]
+    if dim % BLOCK:
+        raise ValueError(f"int8 query blocks need the last dim to be a multiple of {BLOCK}, got {dim}")
+    x = query.float().reshape(*query.shape[:-1], dim // BLOCK, BLOCK)
+    d = x.abs().amax(dim=-1, keepdim=True) / 127.0
+    inverse = torch.where(d != 0, 1.0 / d, torch.zeros_like(d))
+    scaled = x * inverse
+    q = torch.sign(scaled) * torch.floor(scaled.abs() + 0.5)  # roundf
+    return (q * d).reshape(query.shape).to(query.dtype)
+
+
+def query_transform(*, query_int8: bool = False, **_unused):
+    """With ``query_int8``, every attention layer's post-RoPE query is rounded to int8 (DQ4ODOT's K·Q)."""
+    return query_int8_roundtrip if query_int8 else None
+
+
 def validate(options: dict) -> None:
     """Only the reported format. The spec still carries bits=4, block_outliers=1, so the reported runs keep their identity."""
     if int(options.get("bits", 4)) != 4 or int(options.get("block_outliers", 1)) != 1:
         raise ValueError("mixed_precision: only int4 + 1 int8 outlier per block (bits=4, block_outliers=1)")
+    if not isinstance(options.get("query_int8", False), bool):
+        raise ValueError("mixed_precision: query_int8 must be true or false")
 
 
 METHODS["mixed_precision"] = apply
 OPTION_VALIDATORS["mixed_precision"] = validate
+QUERY_TRANSFORMS["mixed_precision"] = query_transform

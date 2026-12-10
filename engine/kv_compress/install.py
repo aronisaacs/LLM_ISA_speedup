@@ -24,7 +24,16 @@ def install(lm: Any, spec: KvSpec) -> Callable[[], None]:
     if spec.is_identity():
         return _noop
     _validate_layer_indices(lm, spec)
-    uninstall = patch_cache_update(spec, _rope_tables(lm))
+    from engine.kv_compress import query
+
+    active = query.transforms(spec)
+    uninstall_query = query.install(_decoder_config(lm).model_type, active) if active else _noop
+    uninstall_cache = patch_cache_update(spec, _rope_tables(lm))
+
+    def uninstall() -> None:
+        uninstall_cache()
+        uninstall_query()
+
     from engine.kv_compress.methods import NEEDS_PADDING
 
     model = getattr(lm, "model", None)

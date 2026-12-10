@@ -21,6 +21,9 @@ OPTION_VALIDATORS: dict[str, Callable] = {}
 WINDOW_GROUPS: dict[str, Callable] = {}
 # Methods that group consecutive tokens and so need each row's left padding (engine/kv_compress/padding.py).
 NEEDS_PADDING: set[str] = set()
+# Optional: method -> f(**step options) -> a function query -> query, or None when the options leave the query
+# as it is; applied to the post-RoPE query of every attention layer (engine/kv_compress/query.py).
+QUERY_TRANSFORMS: dict[str, Callable] = {}
 
 
 def validate_options(name, options):

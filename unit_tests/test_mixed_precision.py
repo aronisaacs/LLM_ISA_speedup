@@ -11,10 +11,11 @@ import torch
 
 from catalog.compressions import DENSE, mixed_precision
 from compression_topics.mixed_precision.algorithms.mixed_precision import (
-    BITS_PER_VALUE, BITS_PER_VALUE_STORED, apply, outlier_clip_rate)
+    BITS_PER_VALUE, BITS_PER_VALUE_STORED, apply, outlier_clip_rate, query_int8_roundtrip)
 from compression_topics.mixed_precision.scripts.report import RESULTS, run
 from engine.eval_runner.cache import simulation_identity
 from engine.kv_compress import parse_kv_spec
+from engine.kv_compress import query as query_hook
 from engine.kv_compress.methods import validate_options
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -85,11 +86,75 @@ class FormatTests(unittest.TestCase):
                                                             "v_layers": "all", "bits": 4, "block_outliers": 1})
 
 
+def _q8_block(block: np.ndarray) -> np.ndarray:
+    """One query block, scalar, as quantize_row_q8_0_ref with an F32 scale (roundf: ties away from zero)."""
+    block = block.astype(np.float32)
+    amax = np.float32(max(abs(v) for v in block))
+    d = np.float32(amax / np.float32(127))
+    inv = np.float32(1) / d if d else np.float32(0)
+    out = np.empty(32, dtype=np.float32)
+    for i, v in enumerate(block):
+        x = np.float32(v * inv)
+        q = np.sign(x) * np.floor(abs(x) + np.float32(0.5))
+        out[i] = np.float32(np.float32(q) * d)
+    return out
+
+
+class QueryInt8Tests(unittest.TestCase):
+    def test_matches_the_scalar_description(self):
+        torch.manual_seed(3)
+        q = torch.randn(2, 4, 3, 128) * torch.logspace(-2, 1, 128)
+        q[0, 0, 0, :32] = 0  # all-zero block reads back 0
+        q[0, 1, 0, :32] = 0
+        q[0, 1, 0, 0], q[0, 1, 0, 1] = 127.0, 2.5  # a tie at .5: rounds away from zero
+        got = query_int8_roundtrip(q).numpy()
+        want = np.stack([_q8_block(b) for b in q.reshape(-1, 32).numpy()]).reshape(q.shape)
+        np.testing.assert_array_equal(got, want)
+        self.assertEqual(got[0, 1, 0, 1], 3.0)
+
+    def test_keeps_dtype_and_error_is_small(self):
+        q = torch.randn(1, 32, 5, 128, dtype=torch.bfloat16)
+        y = query_int8_roundtrip(q)
+        self.assertEqual(y.dtype, torch.bfloat16)
+        self.assertLess(((y.float() - q.float()).norm() / q.float().norm()).item(), 0.02)
+
+    def test_option_off_by_default_and_identity_unchanged(self):
+        self.assertEqual(mixed_precision(), mixed_precision(query_int8=False))
+        self.assertNotIn("query_int8", mixed_precision()["pipeline"][0])
+        self.assertTrue(mixed_precision(query_int8=True)["pipeline"][0]["query_int8"])
+        validate_options("mixed_precision", {"bits": 4, "block_outliers": 1, "query_int8": True})
+        with self.assertRaises(ValueError):
+            validate_options("mixed_precision", {"bits": 4, "block_outliers": 1, "query_int8": 1})
+        self.assertEqual(query_hook.transforms(parse_kv_spec(mixed_precision())), [])
+        self.assertEqual(query_hook.transforms(parse_kv_spec(mixed_precision(query_int8=True))),
+                         [query_int8_roundtrip])
+
+    def test_query_transform_needs_every_layer(self):
+        with self.assertRaises(ValueError):
+            query_hook.transforms(parse_kv_spec(mixed_precision(k_layers=[0], query_int8=True)))
+
+    def test_rotary_wrapper_rounds_the_query_only_and_restores(self):
+        import importlib
+        module = importlib.import_module("transformers.models.llama.modeling_llama")
+        original = module.apply_rotary_pos_emb
+        q, k = torch.randn(1, 4, 3, 128), torch.randn(1, 2, 3, 128)
+        cos, sin = torch.ones(1, 3, 128), torch.zeros(1, 3, 128)  # identity rotation
+        uninstall = query_hook.install("llama", [query_int8_roundtrip])
+        try:
+            q2, k2 = module.apply_rotary_pos_emb(q, k, cos, sin)
+        finally:
+            uninstall()
+        self.assertIs(module.apply_rotary_pos_emb, original)
+        torch.testing.assert_close(q2, query_int8_roundtrip(q), rtol=0, atol=0)
+        torch.testing.assert_close(k2, k, rtol=0, atol=0)
+
+
 class ReportRunTests(unittest.TestCase):
-    def test_dense_and_int4_o1_on_every_model_task(self):
+    def test_dense_int4_o1_and_q8_on_every_model_task(self):
         configurations = run()["configurations"]
-        self.assertEqual(len(configurations), 14)
-        self.assertEqual([c["kv"] for c in configurations], [DENSE, mixed_precision()] * 7)
+        self.assertEqual(len(configurations), 21)
+        self.assertEqual([c["kv"] for c in configurations],
+                         [DENSE, mixed_precision(), mixed_precision(query_int8=True)] * 7)
         self.assertTrue(all(c["log_samples"] and "limit" not in c for c in configurations))  # full sets
         tasks = {(c["model_args"].split(",")[0], c["tasks"][0]) for c in configurations}
         self.assertEqual(len(tasks), 7)
@@ -101,6 +166,8 @@ class ReportRunTests(unittest.TestCase):
         base, configurations = (lambda r: ({k: v for k, v in r.items() if k != "configurations"},
                                            r["configurations"]))(run())
         for configuration in configurations:
+            if configuration["name"].endswith("_q8"):
+                continue  # new in 2026-12-10's run
             identity = simulation_identity(base, configuration, parse_kv_spec(configuration["kv"]))
             self.assertIn(json.dumps(identity, sort_keys=True), rows, configuration["name"])
 
