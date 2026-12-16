@@ -1,45 +1,36 @@
 #!/usr/bin/env python3
-"""pytorch_spatial: spatial pair compression on Llama 3.1 8B, Qwen3.5-9B and CodeLlama 7B, per-slot levels
-chosen by the sequential (joint) greedy on 4-domain KL, then the tasks (Aron, 2026-12-16).
+"""pytorch_spatial: spatial pair compression on Llama 3.1 8B, Qwen3.5-9B and CodeLlama 7B with per-slot levels 25 / 40 /
+47 %, chosen by the isolated greedy on 4-domain KL, then the tasks (Aron, 2026-12-16).
 
-Same method, calibration sets, score, budgets and tasks as the spatial part of
-``compression_topics/kl_greedy/scripts/rerun.py``. Two things change:
+Same method, calibration sets, KL scores, allocator, budgets and tasks as the spatial part of
+``compression_topics/kl_greedy/scripts/rerun.py``; only the per-slot levels change:
 
-  levels   every KV slot (one layer's K or V) is dense or at 25 / 40 / 47 % saving (net of the 2-bit pair
-           tags). 10 and 49 % are dropped, and so is the all-PR0 "p50" map (Aron, 2026-12-16).
-  search   sequential, as Mustafa's E18 (``engine/layer_select/joint_kl/search.py``): from dense, each round
-           scores the next level of the eligible slots with the map built so far applied, and keeps the
-           step with the smallest kl_mean increase per unit of saving. Lazy rounds (E18's cheap setting):
-           the 16 best estimates, every slot every 5th round. One climb gives nested maps for every budget.
-           The isolated greedy in rerun.py scored each slot alone instead.
+  levels   every KV slot (one layer's K or V) is dense or at 25 / 40 / 47 % saving (net of the 2-bit pair tags).
+           10 and 49 % are dropped, and so is the all-PR0 "p50" map (Aron, 2026-12-16).
+  scores   reused, not recomputed: kl_greedy's per-slot KL (``results/<model>/spatial/singles.json``: every slot alone
+           at 10/25/40/47/49 %, plus the reference map, every slot at 30 %), scored on the model's 4-domain calibration
+           set (WikiText, ARC 5-shot, GSM8K, MBPP; the dense model's own answers, 512 examples) with 32-token windows.
+           kl_mean = per-domain KL / reference KL, equal-weight mean over the 4 domains.
+  greedy   isolated (rerun.allocate): from dense, raise the slot whose next level adds the least kl_mean per unit of
+           net saving, until the mean saving over the KV slots reaches each budget: 10 / 20 / 30 / 35 / 40 / 45 %.
+           (The sequential joint-KL climb, tried first, was cancelled: ~4 days of GPU time; Aron, 2026-12-16.)
+  tasks    Llama, Qwen: C-Eval 5-shot, GSM8K, HumanEval-instruct; CodeLlama: HumanEval (body-indent prompt). Each
+           model-task runs its budgets mildest first and stops after the first one more than 5 points below dense
+           (rerun.py's rule). Runs already in results.json are reused: dense, and any map identical to an earlier one.
+  window   32 tokens (calibration and tasks); savings are nominal (the window's exact tokens not subtracted).
 
-  score    KL(dense || compressed) per domain (WikiText, ARC 5-shot, GSM8K, MBPP; the dense model's own
-           answers, 512 examples), divided by the KL of the reference map (every slot at 30 %), equal-weight
-           mean over the 4 domains (kl_mean)
-  budgets  10 / 20 / 30 / 35 / 40 / 45 % mean net saving over the model's KV slots (the top level, 47 %,
-           caps what is reachable)
-  window   32 tokens (calibration and tasks); savings are nominal (the window's exact tokens not subtracted)
-  tasks    Llama, Qwen: C-Eval 5-shot, GSM8K, HumanEval-instruct; CodeLlama: HumanEval (body-indent prompt).
-           Each model-task runs its budgets mildest first and stops after the first one more than 5 points
-           below dense (rerun.py's rule). Dense rows already in results.json are reused.
+Outputs: ``compression_topics/spatial/pytorch_spatial/isolated/<model>/`` (``selected_p<budget>.json``,
+``selections.json``, ``tasks_run.json``, ``table.txt``). The greedy needs no GPU (seconds); the tasks need GPUs.
 
-Stages: every model's search first (Qwen, CodeLlama, Llama: the shortest first, so a problem shows early),
-then all task runs on all GPUs, then the tables. Everything resumes: the search from its ``state.json``,
-task rows from results.json. Outputs: ``compression_topics/spatial/pytorch_spatial/<model>/``
-(``selected_p<budget>.json``, ``selections.json``, ``history.jsonl``, ``state.json``, ``tasks_run.json``,
-``table.txt``).
-
-  python compression_topics/spatial/scripts/pytorch_spatial.py                      # everything
-  python compression_topics/spatial/scripts/pytorch_spatial.py --models qwen        # one model
-  python compression_topics/spatial/scripts/pytorch_spatial.py --through search     # maps only, no tasks
-  python compression_topics/spatial/scripts/pytorch_spatial.py --timing 4 --models llama  # 4 ex/domain, 2 rounds
-
-GPUs: one KL scorer, and later one task worker, per visible GPU.
+  python compression_topics/spatial/scripts/pytorch_spatial.py                    # maps, tasks, tables
+  python compression_topics/spatial/scripts/pytorch_spatial.py --through greedy   # maps only (CPU)
+  python compression_topics/spatial/scripts/pytorch_spatial.py --models qwen
 """
 
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import json
 import os
 import sys
@@ -51,21 +42,18 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from compression_topics.kl_greedy.scripts import rerun  # noqa: E402
-from engine.layer_select.joint_kl.search import SearchConfig, run_search  # noqa: E402
-from engine.layer_select.rungs import Rung  # noqa: E402
 
-METHOD = "spatial"
 LEVELS = (25, 40, 47)  # per-slot saving in %, mildest first (Aron, 2026-12-16)
-BUDGETS = (0.10, 0.20, 0.30, 0.35, 0.40, 0.45)
-REFERENCE_LEVEL = 30  # reference map: every slot at 30 %, as rerun.py's spatial singles
-LAZY_TOP, FULL_EVERY = 16, 5  # E18's lazy setting
-OUT = Path("compression_topics/spatial/pytorch_spatial")  # relative to ROOT
-ORDER = ("qwen", "codellama", "llama")  # shortest search first
-STAGES = ("search", "tasks", "table")
+METHOD = "spatial_m2"  # rerun.py's spatial method with these levels and no all-PR0 map
+rerun.METHODS[METHOD] = dataclasses.replace(rerun.METHODS["spatial"], levels=LEVELS, uniform=0)
+SINGLES = Path("compression_topics/kl_greedy/results")  # relative to ROOT: <model>/spatial/singles.json
+OUT = Path("compression_topics/spatial/pytorch_spatial/isolated")  # relative to ROOT
+ORDER = ("qwen", "codellama", "llama")
+STAGES = ("greedy", "tasks", "table")
 
 
 def out_dir(args, name: str, method: str = METHOD) -> Path:
-    return ROOT / OUT / (f"timing_{args.timing}" if args.timing else "") / name
+    return ROOT / OUT / name
 
 
 @contextmanager
@@ -79,75 +67,43 @@ def our_folders():
         rerun.out_dir = saved
 
 
-def rungs(name: str) -> tuple[Rung, ...]:
-    """The levels with their net saving (depends only on the model's head size)."""
+def singles(name: str) -> dict:
+    """kl_greedy's per-slot KL scores of the model, checked to cover these levels with the official settings."""
+    path = ROOT / SINGLES / name / "spatial" / "singles.json"
+    state = json.loads(path.read_text())
+    identity = state["identity"]
+    step = identity["method_kv"]["pipeline"][0]
+    if step.get("window") != 32 or identity["reference_level"] != 30 or not set(LEVELS) <= set(identity["levels"]):
+        raise SystemExit(f"{path}: not 32-token windows, the 30 % reference and levels {LEVELS}")
     model = rerun.MODELS[name]
-    slot = rerun.slots(model)[0]
-    return tuple(Rung(level, rerun.saving(METHOD, model, slot, level)) for level in LEVELS)
+    missing = [f"{s.tag()}_{lvl}" for s in rerun.slots(model) for lvl in LEVELS if f"{s.tag()}_{lvl}" not in state["kl"]]
+    if missing or "reference" not in state["kl"]:
+        raise SystemExit(f"{path}: missing {len(missing)} scores (e.g. {missing[:3]})")
+    return state["kl"]
 
 
-def config(args, name: str, meta: dict, examples: int) -> SearchConfig:
+def greedy(name: str, write: bool = True) -> list[dict]:
+    """The isolated greedy maps of every budget; writes selections.json and selected_p<budget>.json."""
     model = rerun.MODELS[name]
-    slots = tuple(rerun.slots(model))
-    return SearchConfig(
-        method_kv=rerun.template(METHOD, model),
-        rungs=rungs(name),
-        slots=slots,
-        budgets=BUDGETS,
-        reference={slot: REFERENCE_LEVEL for slot in slots},
-        lazy_top=args.lazy_top,
-        full_every=args.full_every,
-        max_rounds=2 if args.timing else None,
-        extra={"model": model.pretrained, "manifest_sha256": meta["manifest_sha256"], "examples": examples,
-               "reference_map": f"every slot at {REFERENCE_LEVEL} %", "study": "pytorch_spatial"},
-    )
-
-
-def selections(name: str, snapshots: list[dict]) -> list[dict]:
-    """The search's budget maps in the form rerun.py's task stage reads (same kv for calibration and tasks)."""
-    model = rerun.MODELS[name]
-    found = []
-    for snap in sorted(snapshots, key=lambda s: s["budget"]):
-        found.append({**snap, "kv_layers": list(model.kv_layers), "calibration_kv": snap["kv"]})
-    return found
-
-
-def search(args, name: str, score=None) -> list[dict]:
-    """The sequential climb for one model; writes selections.json. ``score`` replaces the GPU scorer (tests)."""
-    from engine.layer_select.joint_kl import calibration_set
-
-    model = rerun.MODELS[name]
-    out = out_dir(args, name)
-    if score is None:
-        rows, meta = calibration_set.load(rerun.calibration_dir(model), per_domain=args.timing)
-        if meta["model"] != model.pretrained:
-            raise SystemExit(f"calibration set is for {meta['model']}, not {model.pretrained}")
-        cfg = config(args, name, meta, len(rows))
-        from engine.layer_select.joint_kl.pool import ScorerPool
-
-        devices = rerun._devices()
-        print(f"[search] {name}: {len(cfg.slots)} slots, levels {LEVELS}, {len(rows)} examples, "
-              f"devices {devices} -> {out.relative_to(ROOT)}", flush=True)
-        pool = ScorerPool(devices, rows, meta, cfg.method_kv, model=model.pretrained)
-        try:
-            dense = pool({"dense": {}})["dense"]  # dense against itself: must be 0
-            if any(abs(v) > 1e-6 for v in dense.values()):
-                raise RuntimeError(f"dense-vs-dense KL is not 0: {dense}")
-            snapshots = run_search(pool, cfg, out, log=lambda *a: print(*a, flush=True))
-        finally:
-            pool.close()
-    else:
-        cfg = config(args, name, {"manifest_sha256": "test"}, 0)
-        snapshots = run_search(score, cfg, out, log=lambda *a: None)
-    if cfg.max_rounds is not None:
-        return snapshots
-    chosen = selections(name, snapshots)
-    rerun._write_atomic(out / "selections.json", json.dumps(chosen, indent=2) + "\n")
-    print(f"[search] {name}:  budget    net   K slots at {'/'.join(map(str, LEVELS))}   V slots", flush=True)
+    kl = singles(name)
+    chosen = [rerun.allocate(METHOD, model, kl, b) for b in rerun.METHODS[METHOD].budgets]
+    for s in chosen:
+        s["calibration"]["scores_from"] = str(SINGLES / name / "spatial" / "singles.json")
+    if write:
+        out = out_dir(None, name)
+        for s in chosen:
+            rerun._write_atomic(out / f"selected_{s['tag']}.json", json.dumps(s, indent=2) + "\n")
+        rerun._write_atomic(out / "selections.json", json.dumps(chosen, indent=2) + "\n")
+    old = {s["tag"]: s for s in json.loads((ROOT / SINGLES / name / "spatial" / "selections.json").read_text())}
+    print(f"[greedy] {name}:  budget    net   K slots at {'/'.join(map(str, LEVELS))}   V slots at {'/'.join(map(str, LEVELS))}"
+          "   slots changed vs the 10..49 % map", flush=True)
     for s in chosen:
         count = lambda t: "/".join(  # noqa: E731
-            str(sum(1 for a in s["assignment"] if a["target"] == t and a["level"] == level)) for level in LEVELS)
-        print(f"   {s['tag']:>6} {s['compression']:7.4f}   {count('k'):<18} {count('v')}", flush=True)
+            str(sum(1 for a in s["assignment"] if a["target"] == t and a["level"] == lvl)) for lvl in LEVELS)
+        before = {(a["layer"], a["target"]): a["level"] for a in old[s["tag"]]["assignment"]} if s["tag"] in old else {}
+        now = {(a["layer"], a["target"]): a["level"] for a in s["assignment"]}
+        changed = sum(1 for k in set(before) | set(now) if before.get(k, 0) != now.get(k, 0)) if before else "-"
+        print(f"   {s['tag']:>6} {s['compression']:7.4f}   {count('k'):<14} {count('v'):<14} {changed}", flush=True)
     return chosen
 
 
@@ -156,38 +112,33 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--models", nargs="+", choices=ORDER, default=list(ORDER))
     p.add_argument("--from", dest="start", choices=STAGES, default=STAGES[0])
     p.add_argument("--through", choices=STAGES, default=STAGES[-1])
-    p.add_argument("--lazy-top", type=int, default=LAZY_TOP, help="0 = score every slot every round")
-    p.add_argument("--full-every", type=int, default=FULL_EVERY)
     p.add_argument("--tasks", dest="task_filter", nargs="+", metavar="TASK", help="tasks stage: only these tasks")
     p.add_argument("--budgets", dest="budget_filter", nargs="+", metavar="TAG",
                    help="tasks stage: only these maps (e.g. p35 p40), plus dense")
     p.add_argument("--no-cutoff", action="store_true", help="tasks stage: run every budget's map")
-    p.add_argument("--timing", type=int, metavar="N", help="N examples per domain, 2 rounds, own folder, no tasks")
     return p
 
 
 def main() -> None:
     args = parser().parse_args()
+    args.timing = None  # rerun.py's task stage reads it
     os.chdir(ROOT)  # run files and the query-weight paths are relative to the repo
     first, last = STAGES.index(args.start), STAGES.index(args.through)
     if first > last:
         raise SystemExit(f"--from {args.start} is after --through {args.through}")
-    stages = STAGES[first:last + 1]
-    if args.timing:
-        stages = ("search",)
     names = [name for name in ORDER if name in args.models]
     from engine.eval_runner.progress import mirror_terminal
 
     mirror_terminal(ROOT)
-    for stage in stages:
+    for stage in STAGES[first:last + 1]:
         print(f"=== {stage} ===", flush=True)
-        if stage == "search":
+        if stage == "greedy":
             for name in names:
-                search(args, name)
+                greedy(name)
         elif stage == "tasks":  # one run list for every model: all GPUs busy
             for name in names:
                 if not (out_dir(args, name) / "selections.json").exists():
-                    raise SystemExit(f"{name}: no selections.json yet; run the search first")
+                    raise SystemExit(f"{name}: no selections.json yet; run the greedy first")
             with our_folders():
                 rerun.tasks(args, [(name, METHOD) for name in names])
         else:
