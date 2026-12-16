@@ -121,6 +121,27 @@ class WindowTests(unittest.TestCase):
         self.assertEqual(bits, int(2 * 4 * windows.block_bits(128, .3)))
 
 
+    @unittest.skipUnless(torch.cuda.is_available(), "needs CUDA")
+    def test_cuda_selection_equals_cpu(self):
+        """The format selection on the GPU picks exactly what it picks on the CPU (keys with query energy, values;
+        both windows; several savings, including ties from identical pairs)."""
+        torch.manual_seed(0)
+        energy = (torch.rand(4, 128) + 0.1).reshape(1, 4, 1, 1, 128)  # as representation.query_energy shapes it
+        tensors = [correlated(256, heads=4), torch.randn(1, 4, 256, 128)]
+        tied = torch.randn(1, 4, 256, 128)
+        tied[:, :, 1::2] = tied[:, :, ::2]
+        tensors.append(tied)
+        for x, target, window, saving in itertools.product(tensors, ("k", "v"), (16, 32), (.1, .25, .4, .47, .49)):
+            e = energy if target == "k" else None
+            errors, _ = windows.candidates(x, target=target, query_energy=e, window=window)
+            cpu = windows.solve(errors.cpu(), 128, saving, window)
+            gpu = windows.solve(errors.cuda(), 128, saving, window)
+            self.assertTrue(torch.equal(cpu, gpu.cpu()), (target, window, saving))
+            a = windows.compress(x, target=target, saving=saving, query_energy=e, window=window)
+            b = windows.compress(x.cuda(), target=target, saving=saving, query_energy=None if e is None else e.cuda(), window=window)
+            self.assertEqual((a[1], a[2]), (b[1], b[2]))
+
+
 class StreamingTests(unittest.TestCase):
     def tearDown(self):
         methods.reset()

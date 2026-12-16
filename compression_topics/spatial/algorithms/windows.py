@@ -59,20 +59,25 @@ def solve(errors, dim, saving, window=WINDOW):
     stable sort keeps a pair's later step after its earlier one.
     Returns codes [heads, windows, window] (both tokens of a pair share a code).
     """
-    # Small per-window bookkeeping: done on the CPU whatever device the cache is on.
-    table = errors.to("cpu", torch.float64)  # [heads, pairs, 3]: PR0, PR16, PR32
+    # On the errors' device (the GPU in task and calibration runs), in float64: the same results as on the CPU
+    # (2026-12-16; the CPU copy stalled the GPU on every compressed slot). Saved bits are whole numbers, so the cumulative
+    # sums are exact in any order; argmin keeps the first minimum and the sort is stable on both devices.
+    # MPS has no float64: there the bookkeeping stays on the CPU.
+    device = errors.device if errors.device.type != "mps" else torch.device("cpu")
+    table = errors.to(device, torch.float64)  # [heads, pairs, 3]: PR0, PR16, PR32
     heads, count = table.shape[:2]
     windows = count * 2 // window
     pairs = window // 2
     dense = dense_bits(2, dim)
     saved = torch.tensor([dense - pair_bits(RESIDUALS[j], dim) for j in STEP_ORDER],
-                         dtype=torch.float64)
+                         dtype=torch.float64, device=device)
     cost = table[..., STEP_ORDER]  # [heads, pairs, 3]
     # Lower convex hull from (0 saved, 0 error): repeatedly take the cheapest next point.
     steps_saved, steps_rate, steps_code = [], [], []
-    at_saved = torch.zeros(heads, count, dtype=torch.float64)
+    at_saved = torch.zeros(heads, count, dtype=torch.float64, device=device)
+    step_order = torch.tensor(STEP_ORDER, device=device)
     at_error = torch.zeros_like(at_saved)
-    at_code = torch.zeros(heads, count, dtype=torch.long)
+    at_code = torch.zeros(heads, count, dtype=torch.long, device=device)
     for _ in STEP_ORDER:
         gain = saved.view(1, 1, -1) - at_saved.unsqueeze(-1)
         rate = torch.where(gain > 0, (cost - at_error.unsqueeze(-1)) / gain.clamp_min(1),
@@ -82,7 +87,7 @@ def solve(errors, dim, saving, window=WINDOW):
         ok = torch.isfinite(best_rate)
         new_saved = torch.where(ok, saved[best], at_saved)
         new_error = torch.where(ok, cost.gather(-1, best.unsqueeze(-1)).squeeze(-1), at_error)
-        new_code = torch.where(ok, torch.tensor(STEP_ORDER)[best] + 1, at_code)
+        new_code = torch.where(ok, step_order[best] + 1, at_code)
         steps_saved.append(new_saved - at_saved)
         steps_rate.append(torch.where(ok, best_rate, torch.full_like(best_rate, float("inf"))))
         steps_code.append(new_code)
@@ -99,13 +104,13 @@ def solve(errors, dim, saving, window=WINDOW):
     before = cumulative - step_saved.gather(1, rank)
     take = torch.zeros_like(step_rate, dtype=torch.bool).scatter(
         1, rank, (before < need) & torch.isfinite(step_rate.gather(1, rank)))
-    taken = (take.view(windows, heads, pairs, -1) * torch.arange(1, len(STEP_ORDER) + 1)).amax(-1)
+    taken = (take.view(windows, heads, pairs, -1) * torch.arange(1, len(STEP_ORDER) + 1, device=device)).amax(-1)
     taken = taken.permute(1, 0, 2)  # [heads, windows, pairs]: steps taken per pair
     codes = torch.stack(steps_code, -1).view(heads, windows, pairs, -1)
     pair_code = torch.where(
         taken > 0,
         codes.gather(-1, (taken - 1).clamp_min(0).unsqueeze(-1)).squeeze(-1),
-        torch.zeros(heads, windows, pairs, dtype=torch.long))
+        torch.zeros(heads, windows, pairs, dtype=torch.long, device=device))
     return pair_code.unsqueeze(-1).expand(heads, windows, pairs, 2).reshape(heads, windows, window)
 
 
@@ -126,9 +131,9 @@ def compress(tensor, *, target, saving, query_energy=None, window=WINDOW, scale=
     heads, length, dim = tensor.shape[1:]
     code = solve(errors, dim, saving, window)
     bits_of = torch.tensor([dense_bits(2, dim)] + [pair_bits(r, dim) for r in RESIDUALS],
-                           dtype=torch.float64) + TAG_BITS
+                           dtype=torch.float64, device=code.device) + TAG_BITS
     used = bits_of[code[..., ::2]].sum(-1)  # [heads, windows]
-    block = torch.tensor(block_bits(dim, saving, window), dtype=torch.float64)
+    block = torch.tensor(block_bits(dim, saving, window), dtype=torch.float64, device=code.device)
     bits = torch.maximum(used, block).sum(0).sum()  # per window, then over windows
     code = code.reshape(1, heads, length, 1).to(tensor.device)
     out = tensor.clone()
