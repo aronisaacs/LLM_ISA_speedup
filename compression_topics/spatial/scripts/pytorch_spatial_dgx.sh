@@ -5,11 +5,12 @@
 #   sbatch compression_topics/spatial/scripts/pytorch_spatial_dgx.sh --models qwen
 #   sbatch compression_topics/spatial/scripts/pytorch_spatial_dgx.sh --timing 4 --models llama   # timing check
 # Resubmitting resumes (the search from state.json, task rows from results.json).
+# Memory: the peak is the 4 simultaneous model loads (~60-80 GB, estimate); 100 GB leaves RAM for gem5 jobs.
 #SBATCH --job-name=pytorch_spatial
 #SBATCH --partition=prod
 #SBATCH --gres=gpu:4
 #SBATCH --cpus-per-task=8
-#SBATCH --mem=100000  # peak: 4 simultaneous model loads (~60-80 GB, estimate); leaves RAM for gem5
+#SBATCH --mem=100000
 #SBATCH --time=UNLIMITED
 #SBATCH --output=logs/pytorch_spatial_%j.out
 set -euo pipefail
