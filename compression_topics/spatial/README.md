@@ -35,6 +35,8 @@ query_weights_sha256)`; keys are query-aware when the weights are given).
 - `algorithms/methods.py`: configuration and the cache hook.
 - `scripts/study.py`: calibration, allocation, validation and task execution.
 - `scripts/ladder.py`: the official sweep.
+- `scripts/pytorch_spatial.py` (+ `_dgx.sh`): levels 25/40/47 per slot, sequential (joint, lazy) KL greedy on
+  the three models, then the tasks; results in `pytorch_spatial/<model>/` (2026-12-16).
 - `scripts/pair_similarity_profile.py`: read-only pair similarity profiling.
 
 This is an accuracy/storage simulation: tensors are reconstructed in PyTorch.
