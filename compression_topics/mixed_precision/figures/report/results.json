@@ -475,6 +475,279 @@
         "original": 164,
         "effective": 164
       }
+    },
+    {
+      "identity": {
+        "pretrained": "meta-llama/Llama-3.1-8B-Instruct",
+        "dtype": "bfloat16",
+        "model_options": {},
+        "model": "hf",
+        "evaluation_options": {},
+        "tasks": [
+          "humaneval_instruct"
+        ],
+        "num_fewshot": 0,
+        "limit": null,
+        "gen_kwargs": null,
+        "apply_chat_template": true,
+        "kv": {
+          "pipeline": [
+            {
+              "method": "mixed_precision",
+              "k_layers": "all",
+              "v_layers": "all",
+              "bits": 4,
+              "block_outliers": 1,
+              "query_int8": true
+            }
+          ]
+        }
+      },
+      "scores": {
+        "humaneval_instruct": {
+          "pass@1,create_test": 0.6524390243902439
+        }
+      },
+      "samples": {
+        "original": 164,
+        "effective": 164
+      }
+    },
+    {
+      "identity": {
+        "pretrained": "meta-llama/Llama-3.1-8B-Instruct",
+        "dtype": "bfloat16",
+        "model_options": {},
+        "model": "hf",
+        "evaluation_options": {},
+        "tasks": [
+          "ceval-valid"
+        ],
+        "num_fewshot": 5,
+        "limit": null,
+        "gen_kwargs": null,
+        "apply_chat_template": true,
+        "kv": {
+          "pipeline": [
+            {
+              "method": "mixed_precision",
+              "k_layers": "all",
+              "v_layers": "all",
+              "bits": 4,
+              "block_outliers": 1,
+              "query_int8": true
+            }
+          ]
+        }
+      },
+      "scores": {
+        "ceval-valid": {
+          "acc_norm,none": 0.5408618127786032,
+          "acc,none": 0.5408618127786032
+        }
+      },
+      "samples": {
+        "original": 1346,
+        "effective": 1346
+      }
+    },
+    {
+      "identity": {
+        "pretrained": "codellama/CodeLlama-7b-hf",
+        "dtype": "bfloat16",
+        "model_options": {},
+        "model": "hf",
+        "evaluation_options": {},
+        "tasks": [
+          "humaneval_codellama"
+        ],
+        "num_fewshot": 0,
+        "limit": null,
+        "gen_kwargs": null,
+        "apply_chat_template": false,
+        "kv": {
+          "pipeline": [
+            {
+              "method": "mixed_precision",
+              "k_layers": "all",
+              "v_layers": "all",
+              "bits": 4,
+              "block_outliers": 1,
+              "query_int8": true
+            }
+          ]
+        }
+      },
+      "scores": {
+        "humaneval_codellama": {
+          "pass@1,create_test": 0.29878048780487804
+        }
+      },
+      "samples": {
+        "original": 164,
+        "effective": 164
+      }
+    },
+    {
+      "identity": {
+        "pretrained": "meta-llama/Llama-3.1-8B-Instruct",
+        "dtype": "bfloat16",
+        "model_options": {},
+        "model": "hf",
+        "evaluation_options": {},
+        "tasks": [
+          "gsm8k"
+        ],
+        "num_fewshot": 0,
+        "limit": null,
+        "gen_kwargs": {
+          "max_gen_toks": 512
+        },
+        "apply_chat_template": true,
+        "kv": {
+          "pipeline": [
+            {
+              "method": "mixed_precision",
+              "k_layers": "all",
+              "v_layers": "all",
+              "bits": 4,
+              "block_outliers": 1,
+              "query_int8": true
+            }
+          ]
+        }
+      },
+      "scores": {
+        "gsm8k": {
+          "exact_match,strict-match": 0.0,
+          "exact_match,flexible-extract": 0.7733131159969674
+        }
+      },
+      "samples": {
+        "original": 1319,
+        "effective": 1319
+      }
+    },
+    {
+      "identity": {
+        "pretrained": "Qwen/Qwen3.5-9B",
+        "dtype": "bfloat16",
+        "model_options": {
+          "enable_thinking": false
+        },
+        "model": "hf",
+        "evaluation_options": {},
+        "tasks": [
+          "gsm8k"
+        ],
+        "num_fewshot": 0,
+        "limit": null,
+        "gen_kwargs": {
+          "max_gen_toks": 512
+        },
+        "apply_chat_template": true,
+        "kv": {
+          "pipeline": [
+            {
+              "method": "mixed_precision",
+              "k_layers": "all",
+              "v_layers": "all",
+              "bits": 4,
+              "block_outliers": 1,
+              "query_int8": true
+            }
+          ]
+        }
+      },
+      "scores": {
+        "gsm8k": {
+          "exact_match,strict-match": 0.0,
+          "exact_match,flexible-extract": 0.8430629264594389
+        }
+      },
+      "samples": {
+        "original": 1319,
+        "effective": 1319
+      }
+    },
+    {
+      "identity": {
+        "pretrained": "Qwen/Qwen3.5-9B",
+        "dtype": "bfloat16",
+        "model_options": {
+          "enable_thinking": false
+        },
+        "model": "hf",
+        "evaluation_options": {},
+        "tasks": [
+          "ceval-valid"
+        ],
+        "num_fewshot": 5,
+        "limit": null,
+        "gen_kwargs": null,
+        "apply_chat_template": true,
+        "kv": {
+          "pipeline": [
+            {
+              "method": "mixed_precision",
+              "k_layers": "all",
+              "v_layers": "all",
+              "bits": 4,
+              "block_outliers": 1,
+              "query_int8": true
+            }
+          ]
+        }
+      },
+      "scores": {
+        "ceval-valid": {
+          "acc,none": 0.7942050520059435,
+          "acc_norm,none": 0.7942050520059435
+        }
+      },
+      "samples": {
+        "original": 1346,
+        "effective": 1346
+      }
+    },
+    {
+      "identity": {
+        "pretrained": "Qwen/Qwen3.5-9B",
+        "dtype": "bfloat16",
+        "model_options": {
+          "enable_thinking": false
+        },
+        "model": "hf",
+        "evaluation_options": {},
+        "tasks": [
+          "humaneval_instruct"
+        ],
+        "num_fewshot": 0,
+        "limit": null,
+        "gen_kwargs": null,
+        "apply_chat_template": true,
+        "kv": {
+          "pipeline": [
+            {
+              "method": "mixed_precision",
+              "k_layers": "all",
+              "v_layers": "all",
+              "bits": 4,
+              "block_outliers": 1,
+              "query_int8": true
+            }
+          ]
+        }
+      },
+      "scores": {
+        "humaneval_instruct": {
+          "pass@1,create_test": 0.9024390243902439
+        }
+      },
+      "samples": {
+        "original": 164,
+        "effective": 164
+      }
     }
   ]
 }
