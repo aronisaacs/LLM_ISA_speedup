@@ -7,7 +7,7 @@ WikiText scores. Pick argmax (Δcompression / ΔPPL). A slot cannot skip a rung.
 
 from __future__ import annotations
 
-from engine.layer_select.rungs import PRUNE
+from engine.layer_select.rungs import SPARSITY
 from engine.layer_select.scores import ScoreRow, score_table
 from engine.layer_select.slots import Slot, all_slots
 
@@ -17,7 +17,7 @@ def rank_fill(
     n_layers: int,
     budget: float,
     dense_ppl: float | None = None,
-    rungs=PRUNE,
+    rungs=SPARSITY,
     targets: tuple[str, ...] = ("k", "v"),
     saving=None,
     layers=None,

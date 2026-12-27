@@ -35,7 +35,7 @@ class ProgressTests(unittest.TestCase):
         )
         self.assertEqual(kv_brief(dense), "dense")
         self.assertEqual(kv_brief(sparse), "sparsify 4:8")
-        self.assertEqual(kv_brief(checksparse), "checksparse L1 tile=8 prune=50%")
+        self.assertEqual(kv_brief(checksparse), "checksparse L1 tile=8 dropped=50%")
         self.assertEqual(kv_brief(vector), "vector |x|<0.25")
 
     def test_summarize_scores_picks_primary_metric(self):

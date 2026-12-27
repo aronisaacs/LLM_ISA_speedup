@@ -1,14 +1,14 @@
-"""Zero the weakest L1 tiles across every KV head of a token (Mustafa's checksparse).
+"""Zero the weakest L1 tiles across every KV head of a token (checksparse, per token).
 
 For each token, the K or V heads are laid side by side into one row of
 kv_heads * head_dim features (1024 on Llama 3.1 8B) and split into tiles of
-`tile`. Each tile is scored by L1, summed in the input dtype as he does, and
+`tile`. Each tile is scored by L1, summed in the input dtype, and
 the lowest `prune_pct` percent of the row's tiles are zeroed. A weak head can
 lose most of its tiles while a strong head keeps all of its own.
 
 checksparse_l1 drops the same share inside every head instead. On the same
 slot this row-wide choice costs less WikiText perplexity, more so at 75%.
-Like his `_apply_tile_sparsity`, any prune_pct above 0 drops at least one tile.
+Any prune_pct above 0 drops at least one tile.
 """
 
 from __future__ import annotations
@@ -51,8 +51,8 @@ def apply(
     drop_indices = l1.topk(n_drop, dim=-1, largest=False, sorted=False).indices
     keep = torch.ones_like(l1, dtype=torch.bool)
     keep.scatter_(-1, drop_indices, False)
-    pruned = tiles.masked_fill(~keep.unsqueeze(-1), 0)
-    return pruned.reshape(batch, seq, heads, head_dim).transpose(1, 2).contiguous()
+    kept = tiles.masked_fill(~keep.unsqueeze(-1), 0)
+    return kept.reshape(batch, seq, heads, head_dim).transpose(1, 2).contiguous()
 
 
 METHODS["checksparse_row"] = apply

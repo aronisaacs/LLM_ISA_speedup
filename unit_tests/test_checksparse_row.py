@@ -84,7 +84,7 @@ class ChecksparseRowTests(unittest.TestCase):
         self.assertEqual([r.level for r in rungs_for("checksparse_row")], list(LEVELS))
         step = kv_for_slot(checksparse_row(), all_slots(1)[0], level=75)["pipeline"][0]
         self.assertEqual(step["prune_pct"], 75)
-        self.assertEqual(kv_brief(parse_kv_spec(checksparse_row())), "checksparse row tile=8 prune=50%")
+        self.assertEqual(kv_brief(parse_kv_spec(checksparse_row())), "checksparse row tile=8 dropped=50%")
 
 
 def _scored():

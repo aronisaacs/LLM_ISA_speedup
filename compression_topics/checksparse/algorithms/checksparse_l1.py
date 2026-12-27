@@ -1,8 +1,8 @@
-"""Zero weakest L1 tiles (Mustafa's PyTorch checksparse stand-in).
+"""Zero the weakest L1 tiles of each KV head (checksparse, per head).
 
-Along the last dimension, split into tiles of `tile` (8 or 16 in his slides).
+Along the last dimension, split into tiles of `tile` (8 or 16).
 Score each tile by L1 (sum of abs). Drop the lowest `prune_pct` percent of tiles
-by zeroing them. Same-shape rewrite: stock attention still runs; this is the
+by zeroing them. Same-shape rewrite: the model's own attention still runs; this is the
 accuracy proxy for a skip bit, not the ISA skip itself.
 """
 

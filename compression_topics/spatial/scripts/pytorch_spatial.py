@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
 """pytorch_spatial: spatial pair compression on Llama 3.1 8B, Qwen3.5-9B and CodeLlama 7B with per-slot levels 25 / 40 /
-47 %, chosen by the isolated greedy on 4-domain KL, then the tasks (Aron, 2026-12-16).
+47 %, chosen by the isolated greedy on 4-domain KL, then the tasks.
 
 Same method, calibration sets, KL scores, allocator, budgets and tasks as the spatial part of
 ``compression_topics/kl_greedy/scripts/rerun.py``; only the per-slot levels change:
 
   levels   every KV slot (one layer's K or V) is dense or at 25 / 40 / 47 % saving (net of the 2-bit pair tags).
-           10 and 49 % are dropped, and so is the all-PR0 "p50" map (Aron, 2026-12-16).
+           10 and 49 % are dropped, and so is the all-PR0 "p50" map.
   scores   reused, not recomputed: kl_greedy's per-slot KL (``results/<model>/spatial/singles.json``: every slot alone
            at 10/25/40/47/49 %, plus the reference map, every slot at 30 %), scored on the model's 4-domain calibration
            set (WikiText, ARC 5-shot, GSM8K, MBPP; the dense model's own answers, 512 examples) with 32-token windows.
            kl_mean = per-domain KL / reference KL, equal-weight mean over the 4 domains.
   greedy   isolated (rerun.allocate): from dense, raise the slot whose next level adds the least kl_mean per unit of
            net saving, until the mean saving over the KV slots reaches each budget: 10 / 20 / 30 / 35 / 40 / 45 %.
-           (The sequential joint-KL climb, tried first, was cancelled: ~4 days of GPU time; Aron, 2026-12-16.)
+           (The sequential joint-KL climb, tried first, was not used: ~4 days of GPU time.)
   tasks    Llama, Qwen: C-Eval 5-shot, GSM8K, HumanEval-instruct; CodeLlama: HumanEval (body-indent prompt). Each
            model-task runs its budgets mildest first and stops after the first one more than 5 points below dense
            (rerun.py's rule). Runs already in results.json are reused: dense, and any map identical to an earlier one.
@@ -43,7 +43,7 @@ if str(ROOT) not in sys.path:
 
 from compression_topics.kl_greedy.scripts import rerun  # noqa: E402
 
-LEVELS = (25, 40, 47)  # per-slot saving in %, mildest first (Aron, 2026-12-16)
+LEVELS = (25, 40, 47)  # per-slot saving in %, mildest first
 METHOD = "spatial_m2"  # rerun.py's spatial method with these levels and no all-PR0 map
 rerun.METHODS[METHOD] = dataclasses.replace(rerun.METHODS["spatial"], levels=LEVELS, uniform=0)
 SINGLES = Path("compression_topics/kl_greedy/results")  # relative to ROOT: <model>/spatial/singles.json

@@ -4,14 +4,14 @@
 The format (``mixed_precision`` bits=4, block_outliers=1; 4.91 bits per value, 5.0 as the kernel
 stores it): llama.cpp's q4_0 block of 32 features per token and KV head, with the block's largest value
 stored apart as an int8 code on the block scale plus its 5-bit position. Every layer's K and V. No
-calibration, no exact window, no exact prompt attention (Aron, 2026-12-07): every layer gets the same
+calibration, no exact window, no exact prompt attention: every layer gets the same
 format, each block's outlier is chosen when its token is written, and every token, prompt included, is
 stored and attended to quantized. The query stays at full precision. Plain int4 and a second outlier
-per block are not reported (Aron, 2026-12-07).
+per block are not reported.
 
-``int4_o1_q8`` (Aron, 2026-12-10): the same format with every attention layer's post-RoPE query also
-rounded to int8 per 32 features (F32 scale), as the DQ4ODOT kernel reads it. Added to the same study, so
-the dense and int4 + 1 rows of job 3149 are reused (``--skip-existing``) and only these 7 runs are new.
+``int4_o1_q8``: the same format with every attention layer's post-RoPE query also
+rounded to int8 per 32 features (F32 scale), as the Q4DOT instruction reads it. Added to the same study, so
+the dense and int4 + 1 rows are reused (``--skip-existing``) and only these 7 runs are new.
 
 Models and tasks as the vector / spatial reruns (``kl_greedy/scripts/rerun.py``), full datasets:
 Llama 3.1 8B-Instruct and Qwen3.5-9B (thinking off; only its 8 full-attention layers have a KV cache)

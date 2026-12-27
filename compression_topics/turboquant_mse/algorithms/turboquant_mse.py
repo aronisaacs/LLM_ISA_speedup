@@ -1,4 +1,4 @@
-"""TurboQuant-MSE (no QJL residual). Stock attention still runs on full-width tensors.
+"""TurboQuant-MSE (no QJL residual). The model's own attention still runs on full-width tensors.
 
 Each token is rotated by a fixed diagonal of ±1 signs (D) and a Walsh–Hadamard
 transform (H), snapped onto a Lloyd–Max grid for a unit-vector coordinate (Gaussian

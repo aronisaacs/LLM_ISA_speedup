@@ -24,12 +24,12 @@ def sparsify_nm(k_layers="all", v_layers="all"):
 
 
 def checksparse_l1(k_layers="all", v_layers="all", tile=8, prune_pct=50):
-    """Zero the weakest L1 tiles (Mustafa's PyTorch checksparse stand-in)."""
+    """Zero the weakest L1 tiles of each KV head (checksparse, per head)."""
     return _step("checksparse_l1", k_layers, v_layers, tile=tile, prune_pct=prune_pct)
 
 
 def checksparse_row(k_layers="all", v_layers="all", tile=8, prune_pct=50):
-    """Zero the weakest L1 tiles across all KV heads of each token (Mustafa's checksparse)."""
+    """Zero the weakest L1 tiles across all KV heads of each token (checksparse, per token)."""
     return _step("checksparse_row", k_layers, v_layers, tile=tile, prune_pct=prune_pct)
 
 
@@ -51,11 +51,11 @@ def vector_compress(k_layers="all", v_layers="all", threshold=0.0, prune_pct=Non
 
 
 def vector_compress_pair(k_layers="all", v_layers="all", prune_pct=50):
-    """Prune keys by RoPE-pair magnitude and values by per-scalar magnitude.
+    """Sparsify keys by RoPE-pair magnitude and values by per-scalar magnitude.
 
     A key pairs feature ``i`` with feature ``i + head_dim // 2``. Pair magnitude
     is ``a² + b²``. ``prune_pct`` zeros the weakest that percent of pairs.
-    Values use the same per-scalar prune as ``vector_compress``.
+    Values use the same per-scalar sparsification as ``vector_compress``.
     """
     return _step("vector_compress_pair", k_layers, v_layers, prune_pct=int(prune_pct))
 
@@ -75,7 +75,7 @@ def mixed_precision(k_layers="all", v_layers="all", query_int8=False):
 
     Per token and KV head, 32 features per block; 4.91 bits per value packed, 5.0 as the gem5 kernel
     stores it. Post-RoPE, every token quantized when written (no exact window), no calibration.
-    ``bits`` and ``block_outliers`` are written so the reported runs (DGX job 3149) keep their identity.
+    ``bits`` and ``block_outliers`` are written so the reported runs keep their identity.
     ``query_int8`` also rounds every attention layer's query to int8 per 32 features (DQ4ODOT); written
     only when on.
     """
@@ -87,7 +87,7 @@ def mixed_precision(k_layers="all", v_layers="all", query_int8=False):
 TURBOQUANT_OUTLIER_TABLE = "compression_topics/turboquant_mse/calibration/llama31_8b_outliers.json"
 
 
-# Newest tokens kept exact in every TurboQuant run: 32 (Aron, 2026-11-16; 128 from 2026-11-13 until
+# Newest tokens kept exact in every TurboQuant run: 32 (since 2026-11-16; 128 from 2026-11-13 until
 # then). With the contract tasks' short prompts, 128 kept most of each prompt exact.
 TURBOQUANT_RECENT_WINDOW = 32
 # Exact window while calibrating per-slot bit widths (WikiText sweep, joint-KL search), 32 since
@@ -106,7 +106,7 @@ def turboquant_mse(k_layers="all", v_layers="all", bits=4, outliers=0, outlier_b
     one random sign per RoPE pair; ``signs="independent"`` writes no ``signs`` key, the
     identity of runs made before that option existed. The split options are only written when used.
 
-    ``recent_window`` (default 32, Aron 2026-11-16; 128 before): the newest tokens stay exact; 0 writes no key,
+    ``recent_window`` (default 32 since 2026-11-16; 128 before): the newest tokens stay exact; 0 writes no key,
     the identity of runs made before the window. ``rotation="orthogonal"`` and ``codebook="beta"`` are
     the paper-faithful variants (one LongBench check), written only when used; so is
     ``outlier_group`` (dynamic outliers per group of tokens instead of the table, that check only).

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check, offline and on the CPU, that everything the KL greedy rerun needs is present.
 
-Run it on the DGX login node before booking GPUs (a minute or two; nothing is downloaded):
+Run it on a login node or CPU before booking GPUs (a minute or two; nothing is downloaded):
 
   python compression_topics/kl_greedy/scripts/preflight.py
   python compression_topics/kl_greedy/scripts/preflight.py --download   # fetch what is missing first
@@ -203,7 +203,7 @@ def check_environment() -> None:
 
         report(True, "transformers knows Qwen3.5")
     except ImportError:
-        report(False, "transformers knows Qwen3.5", "upgrade transformers in llm_isa_dgx")
+        report(False, "transformers knows Qwen3.5", "install transformers 5.6.2 (requirements.txt)")
     gpus = torch.cuda.device_count() if torch.cuda.is_available() else 0
     print(f"  GPUs visible here: {gpus} (the login node may show none; the job books 4)")
     cache = Path(os.environ.get("HF_HUB_CACHE", Path.home() / ".cache/huggingface/hub"))
@@ -232,7 +232,7 @@ def main() -> None:
     if failures:
         print(f"{len(failures)} missing; fix them (or rerun with --download) before submitting the job.")
         sys.exit(1)
-    print("All present. Submit: sbatch compression_topics/kl_greedy/scripts/rerun_dgx.sh")
+    print("All present.")
 
 
 if __name__ == "__main__":

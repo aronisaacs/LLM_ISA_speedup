@@ -1,4 +1,4 @@
-"""Per-scalar magnitude prune ("vector compression").
+"""Per-scalar magnitude sparsification ("vector compression").
 
 Unlike checksparse, this does not decide keep/drop for a whole subvector.
 Use ``threshold`` for |x| < T, or ``prune_pct`` to zero the weakest percent of
@@ -74,7 +74,7 @@ def _apply(
     prune_pct: int | float | None,
 ) -> torch.Tensor:
     if prune_pct is not None:
-        # Whole or fractional percent (37.5 / 62.5 / 87.5: eighths of the vector; Aron, 2026-11-23).
+        # Whole or fractional percent (37.5 / 62.5 / 87.5: eighths of the vector).
         if not isinstance(prune_pct, (int, float)) or isinstance(prune_pct, bool) or not 0 <= prune_pct <= 100:
             raise ValueError("vector_compress prune_pct must be a number 0..100")
         n = tensor.shape[-1]

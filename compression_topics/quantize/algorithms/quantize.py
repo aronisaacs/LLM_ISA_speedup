@@ -1,4 +1,4 @@
-"""Uniform integer fake-quant. Stock attention still runs on full-width tensors.
+"""Uniform integer fake-quant. The model's own attention still runs on full-width tensors.
 
 Values are grouped along the feature axis, one token at a time. Keys are grouped
 along the sequence, one feature at a time, in groups of 32 that share one absmax

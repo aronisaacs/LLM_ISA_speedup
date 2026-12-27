@@ -1,4 +1,4 @@
-"""Pair-magnitude prune on keys, scalar prune on values.
+"""Pair-magnitude sparsification on keys, per-scalar on values.
 
 Keys follow this codebase's half-split RoPE. Feature ``i`` rotates with
 feature ``i + head_dim // 2``, and that pair's magnitude ``a² + b²`` is
@@ -6,7 +6,7 @@ unchanged by the rotation. ``prune_pct`` zeros the weakest that percent of
 pairs, both features together, so the fraction of the key removed matches
 the scalar method.
 
-Values are never rotated, so they use the same per-scalar prune as
+Values are never rotated, so they use the same per-scalar sparsification as
 ``vector_compress``.
 """
 
@@ -28,11 +28,11 @@ def apply(
 ) -> torch.Tensor:
     del layer_idx, _unused
     if target == "k":
-        return _prune_rope_pairs(tensor, prune_pct)
+        return _sparsify_rope_pairs(tensor, prune_pct)
     return _apply(tensor, threshold=0.0, prune_pct=prune_pct)
 
 
-def _prune_rope_pairs(tensor: torch.Tensor, prune_pct: int) -> torch.Tensor:
+def _sparsify_rope_pairs(tensor: torch.Tensor, prune_pct: int) -> torch.Tensor:
     if not isinstance(prune_pct, int) or isinstance(prune_pct, bool) or prune_pct < 0 or prune_pct > 100:
         raise ValueError("vector_compress_pair prune_pct must be an integer 0..100")
     features = tensor.shape[-1]

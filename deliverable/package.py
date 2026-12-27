@@ -176,6 +176,13 @@ def main() -> None:
     (top / "VERSION").write_text(f"vector_spatial_quant from LLM_ISA_speedup {git('rev-parse', '--short=12', 'HEAD').strip()}"
                                  f"{' (with uncommitted changes)' if git('status', '--porcelain').strip() else ''}\n")
 
+    import re
+    internal = re.compile(r"aron|mustafa|dgx|/home/|\bstock\b|prun(?!e_pct)|\bhis\b|\bhe\b", re.I)
+    hits = [f"{p.relative_to(top)}:{n}" for p in top.rglob("*") if p.suffix in {".py", ".md", ".sh", ".yaml", ".txt"}
+            and "ours" not in p.parts for n, line in enumerate(p.read_text(errors="ignore").splitlines(), 1)
+            if internal.search(line)]
+    if hits:
+        sys.exit("internal names in shipped files:\n  " + "\n  ".join(hits[:40]))
     print(f"{len(code)} code files, {len(files) - len(code)} input files, {len(results)} result files, {len(rows)} results.json rows")
     args.out.mkdir(parents=True, exist_ok=True)
     out = args.out.resolve() / "pytorch.zip"

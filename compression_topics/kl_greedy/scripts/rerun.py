@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Vector, spatial and TurboQuant compression on Llama 3.1 8B, Qwen3.5-9B and CodeLlama 7B: greedy on 4-domain KL.
 
-One protocol for both methods and all three models (Aron, 2026-11-21), replacing the per-slot
+One protocol for both methods and all three models (2026-11-21), replacing the per-slot
 WikiText perplexity sweeps (vector ``model_budget_study.py``, spatial ``ladder.py``):
 
   calibrate  the model's 4-domain KL calibration set (WikiText, ARC 5-shot, GSM8K, MBPP; the dense
@@ -15,24 +15,23 @@ WikiText perplexity sweeps (vector ``model_budget_study.py``, spatial ``ladder.p
              greedy: scores come from the singles; no re-scoring on top of the map built so far).
   tasks      dense and every budget's map on the model's tasks (lm-eval, results.json, skip existing).
              Each model-task runs its budgets in increasing order and stops after its first budget more
-             than 5 points below dense (Aron, 2026-11-23: the slides show nothing past it).
+             than 5 points below dense.
   table      accuracy by budget.
 
 Methods (savings are net of the format's metadata, means over the model's KV slots):
 
-  vector   per-scalar bitmask prune (``vector_compress``) at 25/37.5/50/62.5/75/87.5 % of each vector
-           (eighths; 37.5/62.5/87.5 added 2026-11-23, Aron), net of the one-bit-per-value mask: 18.75 to
+  vector   per-scalar bitmask sparsification (``vector_compress``) at 25/37.5/50/62.5/75/87.5 % of each vector
+           (eighths; 37.5/62.5/87.5 added 2026-11-23), net of the one-bit-per-value mask: 18.75 to
            81.25 % net; budgets 10/20/30/40/50/55/60/65/70/75/80 %; reference map: every slot at 37 %
            (30.5 % net, as E11's uniform 30 %; kept at 37 so the 25/50/75 singles stay valid). Calibration
-           compresses every token; the task runs keep the newest 32 tokens exact (``recent_window``;
-           Aron, 2026-11-21).
+           compresses every token; the task runs keep the newest 32 tokens exact (``recent_window``).
   spatial  spatial pair compression with query-aware keys, 32-token windows, dense/PR0/PR16/PR32;
            slot savings 10/25/40/47/49 % (net of the 2-bit pair tags); budgets 10/20/30/35/40/45 %,
            and "p50": every pair merged with no residual (PR0) everywhere, the format's limit
            (49.2 % true saving at head 128, 49.6 % at 256); reference map: every slot at 30 %.
            Query weights: the model's official calibration.
   turboquant  TurboQuant-mse (Hadamard + RoPE-pair signs + Gaussian Lloyd-Max, fp16 norm per 128 dims),
-           levels 4 / 3 / 2 bits (Aron, 2026-11-22: no 2.5, no 1 bit). Every map starts from uniform
+           levels 4 / 3 / 2 bits (no 2.5, no 1 bit). Every map starts from uniform
            4 bits, not dense: the singles score each slot at 3 and 2 bits with every other slot at 4
            (KL still to dense), and the greedy lowers slots from 4 by score above the uniform-4 map.
            Savings net of the norm: 4 / 3 / 2 bits = 74.2 / 80.5 / 86.7 %. Budgets 78/81/84 %, plus
@@ -145,17 +144,17 @@ class Method:
 
 LOGLIKELIHOOD_TASKS = ("ceval-valid",)
 METHODS = {
-    # Vector 55/60 % and spatial 45 % added 2026-11-22 (Aron) toward the 5-point accuracy drop, then vector
+    # Vector 55/60 % and spatial 45 % added 2026-11-22 toward the 5-point accuracy drop, then vector
     # 65 % and "p75" (every slot at 75 %, 68.75 % net: no budget above that is reachable), plus
     # spatial "p50": every pair of every slot merged with no residual (PR0), the format's limit; its
-    # true saving is 49.2 % (head 128) / 49.6 % (head 256), called 50 % (Aron). Higher budgets only
+    # true saving is 49.2 % (head 128) / 49.6 % (head 256), called 50 %. Higher budgets only
     # extend the greedy path, so the earlier maps and their results are unchanged.
-    # 2026-11-23 (Aron): levels in eighths (37.5, 62.5, 87.5 added), budgets up to 80 %, no uniform map.
+    # 2026-11-23: levels in eighths (37.5, 62.5, 87.5 added), budgets up to 80 %, no uniform map.
     # Every greedy map changes, so every budget runs again; the 25/50/75 singles are reused.
     "vector": Method((25, 37.5, 50, 62.5, 75, 87.5),
                      (0.10, 0.20, 0.30, 0.40, 0.50, 0.55, 0.60, 0.65, 0.70, 0.75, 0.80), 37,
                      BATCH_SIZE, BATCH_SIZE),
-    # Vector with each stored K and V vector rescaled to its original length (Aron, 2026-11-26, after the
+    # Vector with each stored K and V vector rescaled to its original length (2026-11-26, after the
     # scale check: KL 6-22 % lower on the vector maps): same levels and budgets, its own singles and maps.
     "vector_rescale": Method((25, 37.5, 50, 62.5, 75, 87.5),
                              (0.10, 0.20, 0.30, 0.40, 0.50, 0.55, 0.60, 0.65, 0.70, 0.75, 0.80), 37,
@@ -165,7 +164,7 @@ METHODS = {
     # runs one question at a time.
     "spatial": Method((10, 25, 40, 47, 49), (0.10, 0.20, 0.30, 0.35, 0.40, 0.45), 30, BATCH_SIZE, 1,
                       uniform=50),
-    # Levels are bits per value, mildest first, below the 4-bit start (Aron, 2026-11-22).
+    # Levels are bits per value, mildest first, below the 4-bit start.
     "turboquant": Method((3, 2), (0.78, 0.81, 0.84), 3, BATCH_SIZE, BATCH_SIZE, base=4, uniforms=(4, 2)),
 }
 TURBOQUANT_PART = 128  # dimensions per TurboQuant vector (one fp16 norm each)
@@ -458,7 +457,7 @@ def tasks_run(args, name: str, method: str) -> dict:
 MINUTES = {"gsm8k": 55, "humaneval_instruct": 25, "humaneval_codellama": 30, "ceval-valid": 10}
 
 
-CUTOFF = 5.0  # points below dense: a model-task's budgets stop after the first one past this (Aron, 2026-11-23)
+CUTOFF = 5.0  # points below dense: a model-task's budgets stop after the first one past this
 
 
 @dataclass

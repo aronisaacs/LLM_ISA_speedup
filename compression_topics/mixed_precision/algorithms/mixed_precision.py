@@ -1,6 +1,6 @@
 """Mixed-precision KV fake quantization: int4 blocks (llama.cpp's q4_0) plus one int8 outlier per block. Post-RoPE, K and V.
 
-Per token and KV head, blocks of 32 features ``x[0..31]`` (Aron, 2026-12-06/07; the format the gem5
+Per token and KV head, blocks of 32 features ``x[0..31]`` (the format the gem5
 kernel uses, whose write path matches this code bit for bit):
 
 1. Outlier: ``j`` = the first index of largest ``|x|``.
@@ -18,7 +18,7 @@ bytes + 4 metadata bytes per block). Every token is quantized when written (no e
 calibration). Attention then runs on the rebuilt values in the model's dtype (bf16), so each value
 is rounded once more, to bf16 instead of the kernel's F16.
 
-``query_int8`` (for the DQ4ODOT kernel, Aron 2026-12-10): the post-RoPE query of every attention layer is
+``query_int8`` (as the Q4DOT instruction reads it): the post-RoPE query of every attention layer is
 also rounded to int8, per block of 32 features with an F32 scale (``query_int8_roundtrip``). Off by default,
 so earlier runs keep their identity.
 """

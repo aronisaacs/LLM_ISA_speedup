@@ -1,8 +1,7 @@
 """4:8 activation sparsity on a K or V chunk.
 
 Along the last dimension (head_dim), keep the 4 largest-magnitude values in
-each tile of 8 and zero the rest. Same math as Mustafa's _apply_4_to_8_sparsity,
-called from Cache.update rather than from modeling_llama.py.
+each tile of 8 and zero the rest, called from Cache.update.
 
 The ratio is fixed. A slot is either 4:8 sparse or untouched, so a step takes
 no n or m.
