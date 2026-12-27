@@ -44,7 +44,8 @@ case $method in
         ;;
     spatial)
         cd vector_spatial_quant
-        if [ $calibrate = 1 ]; then  # per-slot KL scores, then the greedy on them
+        if [ $calibrate = 1 ]; then  # query weights, per-slot KL scores, then the greedy on them
+            for m in $models; do python compression_topics/spatial/scripts/query_weights.py --model $m --replace; done
             python compression_topics/kl_greedy/scripts/rerun.py --methods spatial --models $models --from calibrate --through singles
             python compression_topics/spatial/scripts/pytorch_spatial.py --models $models
         else

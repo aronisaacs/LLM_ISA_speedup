@@ -1,15 +1,8 @@
 #!/usr/bin/env python3
-"""The official spatial pair compression sweep.
+"""The first spatial sweep (16-token windows, per-layer budgets from study.py's greedy allocation).
 
-Method (locked in 2026-10-26): pairs with query-aware keys, the same budget for
-every KV head in fixed-size padded blocks, 16-token windows, vectors merged as
-stored in the cache. Per-layer budgets come from the greedy allocation over
-single-slot calibrations (study.py).
-
-Runs the given model at BUDGETS (default 10/20/30/35/40%) on its tasks:
-Llama 3.1 8B-Instruct and Qwen3.5-9B on C-Eval, GSM8K and HumanEval-instruct,
-CodeLlama 7B on HumanEval with its body-indent prompt. Each model gets its own
-query and layer calibration.
+The milestone 2 results come from pytorch_spatial.py (32-token windows); this file still defines each model's
+plan, whose query calibration settings query_weights.py uses.
 """
 
 import argparse

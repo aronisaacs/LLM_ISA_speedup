@@ -32,6 +32,7 @@ ENTRY = [
     "compression_topics/kl_greedy/scripts/rerun.py",
     "compression_topics/kl_greedy/scripts/preflight.py",
     "compression_topics/spatial/scripts/pytorch_spatial.py",
+    "compression_topics/spatial/scripts/query_weights.py",
     "compression_topics/mixed_precision/scripts/report.py",
     "engine/multi_run.py",
     "engine/layer_select/joint_kl/build_calibration_set.py",

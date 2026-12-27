@@ -43,6 +43,11 @@ maps and the calibration sets are included, so `--calibrate` is optional. A sear
 from hours (sparsify) to about a day (checksparse on Llama 3.1 or CodeLlama). Quant has no map: its format is the
 same everywhere.
 
+Spatial weights each key dimension's error by the mean squared query in that dimension and KV head, E[q²], measured on two WikiText-2 train
+prefixes of 1536 tokens (`official_<model>/query_weights.pt`; minutes on one GPU). `--calibrate` measures them again
+before its search and keeps the shipped file as `query_weights_shipped.pt`; on its own:
+`python compression_topics/spatial/scripts/query_weights.py --model llama --replace` (in `vector_spatial_quant/`).
+
 ## What differs between the two folders
 
 The two folders were developed separately and are shipped as they produced their results. Two choices differ:
