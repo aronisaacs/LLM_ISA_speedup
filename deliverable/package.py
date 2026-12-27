@@ -5,7 +5,7 @@
 
 Writes <out>/pytorch.zip:
   vector_spatial_quant/   this repo, cut to what the milestone 2 scripts need: the code they import (traced from the
-                          entry points below), the inputs they read, and their results
+                          entry points below) and the inputs they read; our results in its ours/ folder
   checksparse_sparsify/   Mustafa's package as it is (CheckSparse and Sparsify), without caches and OS files
   plus the top-level files in deliverable/top/ (README, run.sh, setup), when they exist.
 
@@ -37,18 +37,25 @@ ENTRY = [
     "engine/layer_select/joint_kl/build_calibration_set.py",
 ]
 MODELS = ("llama", "qwen", "codellama")
-# What the code reads, and the results. Folders are copied with every tracked file in them.
-DATA = [
+KG, SP = "compression_topics/kl_greedy/results", "compression_topics/spatial/pytorch_spatial/isolated"
+REPORT = "compression_topics/mixed_precision/figures/report"
+# What the code reads: calibration inputs and the maps the task stage runs. Patterns are git pathspecs.
+INPUTS = [
     "catalog/calibration",                                   # the three calibration sets
     "catalog/lm_eval_tasks/humaneval_codellama",             # HumanEval for base CodeLlama
     *[f"compression_topics/spatial/figures/official_{m}/query_weights.pt" for m in MODELS],
-    *[f"compression_topics/kl_greedy/results/{m}/{method}" for m in MODELS for method in ("vector", "spatial")],
-    "compression_topics/spatial/pytorch_spatial/isolated",
-    "compression_topics/mixed_precision/figures/report",
-    "compression_topics/kl_greedy/README.md",
-    "compression_topics/spatial/README.md",
+    *[f"{KG}/{m}/vector/{name}" for m in MODELS for name in ("singles.json", "selections.json", "selected_p*.json")],
+    *[f"{KG}/{m}/spatial/singles.json" for m in MODELS],     # spatial's per-slot KL, the m2 greedy's input
+    *[f"{SP}/{m}/{name}" for m in MODELS for name in ("selections.json", "selected_p*.json")],
 ]
-SKIP = {".DS_Store", "__pycache__", ".venv", "out", "maps_rebuilt", "sets_rebuilt", "runs", ".git"}
+# Our results, shipped under ours/ (same paths): a rerun writes its own in the working folders, which start empty.
+OURS = [
+    *[f"{KG}/{m}/vector/{name}" for m in MODELS for name in ("table.txt", "tasks_run.json")],
+    *[f"{SP}/{m}/{name}" for m in MODELS for name in ("table.txt", "tasks_run.json")],
+    f"{REPORT}/*.samples.jsonl",
+    f"{REPORT}/results.json",
+]
+SKIP = {".DS_Store", "__pycache__", ".venv", "out", "maps_rebuilt", "sets_rebuilt", "runs", ".git", "timings"}
 
 
 def git(*args: str) -> str:
@@ -91,12 +98,14 @@ def trace(entries: list[str]) -> list[str]:
     return sorted(str(p.relative_to(ROOT)) for p in seen)
 
 
-def tracked(paths: list[str]) -> list[str]:
-    files = git("ls-files", "-z", "--", *paths).split("\0")
-    missing = [p for p in paths if not any(f == p or f.startswith(p.rstrip("/") + "/") for f in files)]
-    if missing:
-        sys.exit(f"not tracked: {missing}")
-    return [f for f in files if f and not (set(Path(f).parts) & SKIP)]
+def tracked(patterns: list[str]) -> list[str]:
+    files = []
+    for pattern in patterns:
+        found = [f for f in git("ls-files", "-z", "--", pattern).split("\0") if f]
+        if not found:
+            sys.exit(f"nothing tracked matches {pattern}")
+        files += [f for f in found if not (set(Path(f).parts) & SKIP)]
+    return files
 
 
 def shipped_results() -> list[dict]:
@@ -137,15 +146,26 @@ def main() -> None:
             sys.exit("package from a clean main (or pass --allow-dirty for a trial)")
 
     code = trace(ENTRY)
-    files = sorted(set(code) | set(tracked(DATA)))
+    files = sorted(set(code) | set(tracked(INPUTS)))
+    results = sorted(set(tracked(OURS)))
     stage = Path(tempfile.mkdtemp())
     top = stage / "pytorch"
     ours = top / "vector_spatial_quant"
+
+    def put(f: str, to: Path) -> None:
+        (to / f).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(ROOT / f, to / f)
+
     for f in files:
-        (ours / f).parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(ROOT / f, ours / f)
+        put(f, ours)
+    for f in results:
+        put(f, ours / "ours")
     rows = shipped_results()
-    (ours / "results.json").write_text(json.dumps({"simulations": rows}, indent=1) + "\n")
+    (ours / "ours" / "results.json").write_text(json.dumps({"simulations": rows}, indent=1) + "\n")
+    (ours / "results.json").write_text(json.dumps({"simulations": []}) + "\n")  # a rerun's own record
+    summary = subprocess.run([sys.executable, "compression_topics/mixed_precision/scripts/report.py", "--summary"],
+                             cwd=ROOT, check=True, capture_output=True, text=True).stdout
+    (ours / "ours" / REPORT / "summary.txt").write_text(summary)
 
     theirs = top / "checksparse_sparsify"
     shutil.copytree(args.checksparse_sparsify, theirs, ignore=lambda d, names: [n for n in names if n in SKIP])
@@ -156,7 +176,7 @@ def main() -> None:
     (top / "VERSION").write_text(f"vector_spatial_quant from LLM_ISA_speedup {git('rev-parse', '--short=12', 'HEAD').strip()}"
                                  f"{' (with uncommitted changes)' if git('status', '--porcelain').strip() else ''}\n")
 
-    print(f"{len(code)} code files, {len(files) - len(code)} data and result files, {len(rows)} results.json rows")
+    print(f"{len(code)} code files, {len(files) - len(code)} input files, {len(results)} result files, {len(rows)} results.json rows")
     args.out.mkdir(parents=True, exist_ok=True)
     out = args.out.resolve() / "pytorch.zip"
     out.unlink(missing_ok=True)
