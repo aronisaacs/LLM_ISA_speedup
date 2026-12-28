@@ -30,7 +30,7 @@ if [ $ours = 1 ]; then
     echo "== mixed precision (quant), paired against dense"
     cat vector_spatial_quant/ours/compression_topics/mixed_precision/figures/report/summary.txt; echo
     echo "== checksparse and sparsify: checksparse_sparsify/results/summary.csv (one row per run)"
-    column -s, -t < checksparse_sparsify/results/summary.csv | head -40
+    column -s, -t < checksparse_sparsify/results/summary.csv
     exit 0
 fi
 
