@@ -3,11 +3,9 @@
 Methods own reconstruction and completion of groups spanning updates. The cache
 owns dispatch, layer selection, absolute positions and dense-byte observations.
 
-A step with ``recent_window`` W > 0 (only methods that compress each vector on its own accept
-it) leaves the newest W tokens exact: the cache stores new tokens as they are, and compresses a
-token in place once it is W tokens old. A method that compresses groups of G tokens together
-(``WINDOW_GROUPS``) ages them out in whole aligned groups, so W to W + G - 1 tokens stay exact. The prompt's own attention therefore sees its last W
-tokens exact and older ones compressed, unless ``prompt_attention`` is "dense".
+With ``kv.dense_keys`` (sink + window, window.py) the cache stores new tokens as they are and marks the layer;
+the attention compresses the cache it reads. Otherwise new tokens are compressed before they are stored, and the
+prompt's own attention reads them compressed unless ``prompt_attention`` is "dense".
 """
 
 from __future__ import annotations
@@ -15,7 +13,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any
 
-from engine.kv_compress.methods import AFTER_APPEND, WINDOW_GROUPS, get_method
+from engine.kv_compress.methods import AFTER_APPEND
 from engine.kv_compress import metrics
 from engine.kv_compress.pipeline import compress_kv
 from engine.kv_compress.rope import RopeTables
@@ -38,24 +36,12 @@ def patch_cache_update(spec: KvSpec, rope: RopeTables | None = None) -> Callable
         _original_update = saved
     previous = Cache.update
 
-    windowed = tuple(step for step in spec.pipeline if step.kwargs.get("recent_window", 0))
-    immediate = KvSpec(pipeline=tuple(step for step in spec.pipeline if step not in windowed),
-                       prompt_attention=spec.prompt_attention)
+    def update_dense(self, key_states, value_states, layer_idx, *args, **kwargs):
+        from engine.kv_compress.window import PENDING
 
-    def update_windowed(self, key_states, value_states, layer_idx, *args, **kwargs):
-        start = _seq_length(self, layer_idx)
-        end = start + key_states.shape[-2]
         metrics.observe(key_states, value_states, layer_idx, spec)
-        exact = None
-        if _dense_prompt(spec, start, key_states):
-            exact = (key_states.clone(), value_states.clone())
-        key_states, value_states = compress_kv(key_states, value_states, layer_idx, immediate, seq_start=start,
-                                               rope=rope)
-        keys, values = saved(self, key_states, value_states, layer_idx, *args, **kwargs)
-        for step in windowed:
-            _compress_aged(step, keys, values, layer_idx, start, end, rope)
-        _after_append(keys, values, layer_idx, spec, start, end, rope)
-        return exact if exact is not None else (keys, values)
+        PENDING.add(layer_idx)
+        return saved(self, key_states, value_states, layer_idx, *args, **kwargs)
 
     def update(self, key_states, value_states, layer_idx, *args, **kwargs):
         start = _seq_length(self, layer_idx)
@@ -70,27 +56,12 @@ def patch_cache_update(spec: KvSpec, rope: RopeTables | None = None) -> Callable
             return exact
         return keys, values
 
-    Cache.update = update_windowed if windowed else update
+    Cache.update = update_dense if spec.dense_keys is not None else update
 
     def uninstall() -> None:
         Cache.update = previous
 
     return uninstall
-
-
-def _compress_aged(step, keys, values, layer_idx, start, end, rope):
-    """Compress, in place in the stored cache, the tokens that left this step's window in this update."""
-    window = step.kwargs["recent_window"]
-    group = WINDOW_GROUPS[step.method](step.kwargs) if step.method in WINDOW_GROUPS else 1
-    first, last = max(start - window, 0) // group * group, max(end - window, 0) // group * group
-    if last <= first:
-        return
-    method = get_method(step.method)
-    for target, tensor, selection in (("k", keys, step.k_layers), ("v", values, step.v_layers)):
-        if _enabled(selection, layer_idx):
-            aged = tensor[..., first:last, :]
-            tensor[..., first:last, :] = method(aged, layer_idx=layer_idx, target=target, seq_start=first,
-                                                rope_tables=rope, **step.kwargs)
 
 
 def _after_append(keys, values, layer_idx, spec, start, end, rope):

@@ -16,9 +16,9 @@ AFTER_APPEND: dict[str, Callable] = {}
 OPTION_SIGNATURES: dict[str, Callable] = {}
 # Optional declarative checks before model loading; algorithm-owned.
 OPTION_VALIDATORS: dict[str, Callable] = {}
-# Optional: how many consecutive tokens a step compresses together (its options -> group size);
-# a recent window ages tokens out in whole aligned groups. Default 1.
-WINDOW_GROUPS: dict[str, Callable] = {}
+# Methods that compress each vector on its own, so the sink + window (``kv.dense_keys``, window.py) can recompress
+# the whole cache at every attention call and read any (query, key) pair dense or compressed.
+PER_VECTOR: set[str] = set()
 # Methods that group consecutive tokens and so need each row's left padding (engine/kv_compress/padding.py).
 NEEDS_PADDING: set[str] = set()
 # Optional: method -> f(**step options) -> a function query -> query, or None when the options leave the query

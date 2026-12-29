@@ -21,13 +21,13 @@ changes were within noise (Llama, one slot at 25 %: 8.81-8.84 around dense 8.83)
 
 | | vector | spatial |
 |---|---|---|
-| method | per-scalar bitmask prune (`vector_compress`) | pairs, query-aware keys, dense/PR0/PR16/PR32 |
+| method | per-scalar bitmask sparsification (`vector_compress`) | pairs, query-aware keys, dense/PR0/PR16/PR32 |
 | levels per slot | 25 / 50 / 75 % of values | 10 / 25 / 40 / 47 / 49 % saving |
 | net of | 1-bit-per-value mask | 2-bit pair tags |
-| window | tasks: newest **32 tokens** exact (`recent_window`); calibration: none | **32 tokens** (calibration and tasks) |
+| window | tasks: the first **4 tokens** and each query's **32 newest keys** read dense (`kv.dense_keys`, Mustafa's sink + window); calibration: none | **32 tokens** (calibration and tasks) |
 | budgets (net) | 10 / 20 / 30 / 40 / 50 / 55 / 60 / 65 %, and p75: every slot at 75 % (68.75 % net, the highest reachable) | 10 / 20 / 30 / 35 / 40 / 45 %, and p50: every pair merged, no residual (49.2 % true) |
 | reference map | every slot 37 % (30.5 % net) | every slot 30 % |
-| task batch size | 8 | 8 for GSM8K and HumanEval, 1 for C-Eval |
+| task batch size | 1 (the sink + window path) | 8 for GSM8K and HumanEval, 1 for C-Eval |
 
 **Savings are nominal** (every token compressed). The tokens a window keeps exact are not
 subtracted, so the true saving is a few points lower. Spatial's measured storage is 95-98 % of

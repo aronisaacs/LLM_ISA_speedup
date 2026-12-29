@@ -24,7 +24,8 @@ Methods (savings are net of the format's metadata, means over the model's KV slo
            (eighths; 37.5/62.5/87.5 added 2026-11-23), net of the one-bit-per-value mask: 18.75 to
            81.25 % net; budgets 10/20/30/40/50/55/60/65/70/75/80 %; reference map: every slot at 37 %
            (30.5 % net, as E11's uniform 30 %; kept at 37 so the 25/50/75 singles stay valid). Calibration
-           compresses every token; the task runs keep the newest 32 tokens exact (``recent_window``).
+           compresses every token; the task runs read the first 4 tokens and each query's 32 newest keys
+           dense (Mustafa's sink + window, ``kv.dense_keys``, engine/kv_compress/window.py; batch size 1).
   spatial  spatial pair compression with query-aware keys, 32-token windows, dense/PR0/PR16/PR32;
            slot savings 10/25/40/47/49 % (net of the 2-bit pair tags); budgets 10/20/30/35/40/45 %,
            and "p50": every pair merged with no residual (PR0) everywhere, the format's limit
@@ -36,7 +37,7 @@ layers have a KV cache) on C-Eval 5-shot, GSM8K and HumanEval-instruct; CodeLlam
 HumanEval with its body-indent prompt.
 
 Saving is nominal: the map's saving as if every token were compressed. Tokens the window keeps
-exact are not subtracted (spatial: the last 0-31; vector tasks: the newest 32), so on these tasks
+exact are not subtracted (spatial: the last 0-31; vector tasks: the sink and window), so on these tasks
 (~400-1100 tokens per sequence) the true saving is a few points lower: spatial's measured storage
 is 95-98 % of nominal; vector, unmeasured, about 92-96 % by token count.
 
@@ -78,7 +79,7 @@ from engine.layer_select.apply import kv_for_assignment, method_template  # noqa
 from engine.layer_select.slots import Slot  # noqa: E402
 
 STAGES = ("calibrate", "singles", "greedy", "tasks", "table")
-VECTOR_TASK_WINDOW = 32  # newest tokens kept exact in the task runs only, not in calibration
+VECTOR_DENSE_KEYS = {"sink": 4, "window": 32}  # read dense in the task runs only, not in calibration (Mustafa's)
 OUT = Path("compression_topics/kl_greedy/results")  # relative to ROOT, so run files work anywhere
 CALIBRATION = Path("catalog/calibration")
 TASK_ORDER = ("gsm8k", "humaneval_instruct", "humaneval", "ceval")  # slowest first
@@ -140,12 +141,12 @@ METHODS = {
     # Every greedy map changes, so every budget runs again; the 25/50/75 singles are reused.
     "vector": Method((25, 37.5, 50, 62.5, 75, 87.5),
                      (0.10, 0.20, 0.30, 0.40, 0.50, 0.55, 0.60, 0.65, 0.70, 0.75, 0.80), 37,
-                     BATCH_SIZE, BATCH_SIZE),
+                     1, 1),  # batch size 1: the sink + window path needs it (as Mustafa's runs)
     # Vector with each stored K and V vector rescaled to its original length (2026-11-26, after the
     # scale check: KL 6-22 % lower on the vector maps): same levels and budgets, its own singles and maps.
     "vector_rescale": Method((25, 37.5, 50, 62.5, 75, 87.5),
                              (0.10, 0.20, 0.30, 0.40, 0.50, 0.55, 0.60, 0.65, 0.70, 0.75, 0.80), 37,
-                             BATCH_SIZE, BATCH_SIZE),
+                             1, 1),
     # Spatial aligns each row's windows at its first real token from the attention mask, which lm-eval
     # passes to generate (left padding) but not to log-likelihood calls (right padding, no mask): C-Eval
     # runs one question at a time.
@@ -157,16 +158,24 @@ METHODS = {
 def template(method: str, model: Model, *, tasks: bool = False) -> dict:
     """The method's kv with empty layer lists; the level is set per slot.
 
-    ``tasks``: the task runs' variant (vector keeps the newest 32 tokens exact there).
+    ``tasks``: the task runs' variant (vector reads the sink and window dense there: ``VECTOR_DENSE_KEYS``).
     """
     if method in ("vector", "vector_rescale"):
-        return method_template(vector_compress(prune_pct=25, recent_window=VECTOR_TASK_WINDOW if tasks else 0,
-                                               rescale="length" if method == "vector_rescale" else "none"))
+        kv = method_template(vector_compress(prune_pct=25, rescale="length" if method == "vector_rescale" else "none"))
+        return {**kv, "dense_keys": dict(VECTOR_DENSE_KEYS)} if tasks else kv
     from compression_topics.spatial.algorithms.methods import SpatialConfig
 
     digest = hashlib.sha256((ROOT / model.query_weights).read_bytes()).hexdigest()
     config = SpatialConfig(query_weights=model.query_weights, query_weights_sha256=digest, window=OFFICIAL_WINDOW)
     return method_template(config.pipeline(0.25))
+
+
+def task_kv(method: str, model: Model, assignment: dict) -> dict:
+    """What the task runs evaluate for ``assignment``: the map, plus the template's kv-level keys (vector's
+    ``dense_keys``) when anything is compressed."""
+    kv = kv_for_assignment(template(method, model, tasks=True), assignment)
+    extra = {k: v for k, v in template(method, model, tasks=True).items() if k != "pipeline"}
+    return {**kv, **extra} if kv.get("pipeline") else kv
 
 
 def saving(method: str, model: Model, slot: Slot, level: int) -> float:
@@ -339,7 +348,7 @@ def allocate(method: str, model: Model, kl: dict[str, dict[str, float]], budget:
         "levels": list(spec.levels),
         "kv_layers": list(model.kv_layers),
         "assignment": [{**s.to_dict(), "level": lvl} for s, lvl in sorted(assignment.items())],
-        "kv": kv_for_assignment(template(method, model, tasks=True), assignment),  # what the tasks run
+        "kv": task_kv(method, model, assignment),  # what the tasks run
         "calibration_kv": kv_for_assignment(template(method, model), assignment),  # what the KL scored
         "calibration": {
             "allocator": "greedy_isolated_kl", "score": "kl_mean (4 domains, / reference map)",
@@ -360,7 +369,7 @@ def uniform(method: str, model: Model, level: int) -> dict:
         "levels": [level],
         "kv_layers": list(model.kv_layers),
         "assignment": [{**s.to_dict(), "level": lvl} for s, lvl in sorted(assignment.items())],
-        "kv": kv_for_assignment(template(method, model, tasks=True), assignment),
+        "kv": task_kv(method, model, assignment),
         "calibration_kv": kv_for_assignment(template(method, model), assignment),
         "calibration": {"allocator": "uniform", "level": level},
     }

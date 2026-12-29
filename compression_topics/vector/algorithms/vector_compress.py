@@ -2,8 +2,8 @@
 
 Unlike checksparse, this does not decide keep/drop for a whole subvector.
 Use ``threshold`` for |x| < T, or ``prune_pct`` to zero the weakest percent of
-scalars (percentage control / greedy ladder). ``recent_window`` (tokens) is read by
-the cache: the newest tokens stay exact until they leave the window.
+scalars (percentage control / greedy ladder). Each vector is compressed on its own, so the sink + window
+(``kv.dense_keys``, engine/kv_compress/window.py) can be used with it.
 
 ``rescale`` (scale check, 2026-11-26): "none" (default, the kept values as they are) or "length"
 (the kept values times ||x|| / ||x_kept||, so the stored vector keeps its original length; folded
@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import torch
 
-from engine.kv_compress.methods import METHODS, OPTION_VALIDATORS
+from engine.kv_compress.methods import METHODS, OPTION_VALIDATORS, PER_VECTOR
 
 
 RESCALES = ("none", "length", "length_k", "length_v")
@@ -32,13 +32,12 @@ def apply(
     target: str,
     threshold: float = 0.0,
     prune_pct: int | float | None = None,
-    recent_window: int = 0,
     rescale: str = "none",
     query_weights: str | None = None,
     query_weights_sha256: str | None = None,
     **_unused,
 ) -> torch.Tensor:
-    del _unused, recent_window  # the window is the cache's job
+    del _unused
     if rescale not in RESCALES:
         raise ValueError(f"vector_compress rescale must be one of {RESCALES}")
     if query_weights is not None and target == "k" and prune_pct is not None:
@@ -98,9 +97,6 @@ def _apply(
 
 
 def _validate(options: dict) -> None:
-    window = options.get("recent_window", 0)
-    if not isinstance(window, int) or isinstance(window, bool) or window < 0:
-        raise ValueError("vector_compress recent_window must be a non-negative integer")
     if (options.get("query_weights") is None) != (options.get("query_weights_sha256") is None):
         raise ValueError("vector_compress query weights need their checksum, and the checksum its weights")
     if options.get("rescale", "none") not in RESCALES:
@@ -109,3 +105,4 @@ def _validate(options: dict) -> None:
 
 METHODS["vector_compress"] = apply
 OPTION_VALIDATORS["vector_compress"] = _validate
+PER_VECTOR.add("vector_compress")

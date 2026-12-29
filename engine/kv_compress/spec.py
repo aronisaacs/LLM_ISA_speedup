@@ -4,6 +4,8 @@ Turns {pipeline: [{method, k_layers, v_layers, ...}]} into KvSpec / PipelineStep
 Unknown methods or keys fail here so a typo cannot silently run dense.
 ``prompt_attention: "dense"`` stores the prompt compressed but lets the prompt's own
 attention use its uncompressed K/V (decode still reads the compressed cache).
+``dense_keys: {"sink": S, "window": W}``: the cache stays dense and attention reads each key dense when it is one
+of the first S tokens or one of the query's W newest keys, compressed otherwise (window.py; per-vector methods only).
 """
 
 from __future__ import annotations
@@ -11,11 +13,11 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Literal, Mapping
 
-from engine.kv_compress.methods import METHODS, validate_options
+from engine.kv_compress.methods import METHODS, PER_VECTOR, validate_options
 
 LayerSelection = Literal["all"] | frozenset[int]
 
-_ALLOWED_KV_KEYS = {"pipeline", "prompt_attention"}
+_ALLOWED_KV_KEYS = {"pipeline", "prompt_attention", "dense_keys"}
 PROMPT_ATTENTION = ("compressed", "dense")
 _STEP_RESERVED_KEYS = {"method", "k_layers", "v_layers"}
 
@@ -41,15 +43,18 @@ class PipelineStep:
 class KvSpec:
     pipeline: tuple[PipelineStep, ...] = ()
     prompt_attention: str = "compressed"
+    dense_keys: Mapping[str, int] | None = None  # {"sink": S, "window": W}, window.py
 
     def is_identity(self) -> bool:
         return len(self.pipeline) == 0
 
     def to_dict(self) -> dict[str, Any]:
-        """The default ``prompt_attention`` is not written, so earlier runs keep their identity."""
+        """Defaults (compressed prompt attention, no dense keys) are not written, so earlier runs keep their identity."""
         payload: dict[str, Any] = {"pipeline": [step.to_dict() for step in self.pipeline]}
         if self.prompt_attention != "compressed":
             payload["prompt_attention"] = self.prompt_attention
+        if self.dense_keys is not None:
+            payload["dense_keys"] = dict(self.dense_keys)
         return payload
 
 
@@ -70,10 +75,26 @@ def parse_kv_spec(value: Any | None) -> KvSpec:
     prompt_attention = value.get("prompt_attention", "compressed")
     if prompt_attention not in PROMPT_ATTENTION:
         raise ValueError(f"kv.prompt_attention must be one of {PROMPT_ATTENTION}, got {prompt_attention!r}")
-    return KvSpec(
-        pipeline=tuple(_parse_step(step, index) for index, step in enumerate(pipeline_value)),
-        prompt_attention=prompt_attention,
-    )
+    pipeline = tuple(_parse_step(step, index) for index, step in enumerate(pipeline_value))
+    dense_keys = _parse_dense_keys(value.get("dense_keys"), pipeline, prompt_attention)
+    return KvSpec(pipeline=pipeline, prompt_attention=prompt_attention, dense_keys=dense_keys)
+
+
+def _parse_dense_keys(value: Any, pipeline: tuple[PipelineStep, ...], prompt_attention: str):
+    if value is None:
+        return None
+    if not isinstance(value, dict) or set(value) != {"sink", "window"}:
+        raise ValueError('kv.dense_keys must be {"sink": S, "window": W}')
+    for name in ("sink", "window"):
+        number = value[name]
+        if isinstance(number, bool) or not isinstance(number, int) or number < 0:
+            raise ValueError(f"kv.dense_keys.{name} must be a non-negative integer")
+    if prompt_attention != "compressed":
+        raise ValueError("kv.dense_keys and kv.prompt_attention cannot be combined")
+    others = sorted({step.method for step in pipeline} - PER_VECTOR)
+    if others:
+        raise ValueError(f"kv.dense_keys needs methods that compress each vector on its own, not {others}")
+    return {"sink": value["sink"], "window": value["window"]}
 
 
 def _parse_step(step: Any, index: int) -> PipelineStep:

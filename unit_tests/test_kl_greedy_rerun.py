@@ -238,28 +238,6 @@ class MergeAllTests(unittest.TestCase):
             self.assertEqual(counts, {"format_dense_pair": 0, "format_g2_r0": 2 * 64 // 2})
 
 
-class VectorWindowTests(unittest.TestCase):
-    def test_newest_tokens_stay_exact_and_older_ones_are_pruned(self):
-        from transformers import LlamaConfig, LlamaForCausalLM
-        from engine.kv_compress.install import install
-
-        torch.manual_seed(0)
-        model = LlamaForCausalLM(LlamaConfig(vocab_size=32, hidden_size=64, intermediate_size=96, num_hidden_layers=1,
-                                             num_attention_heads=2, num_key_value_heads=1, head_dim=32)).eval()
-        from catalog.compressions import vector_compress
-        kv = vector_compress(k_layers=[], v_layers=[0], prune_pct=50, recent_window=32)
-        uninstall = install(SimpleNamespace(model=model), parse_kv_spec(kv))
-        try:
-            with torch.inference_mode():
-                cache = model(input_ids=torch.arange(40).unsqueeze(0) % 32, use_cache=True).past_key_values
-        finally:
-            uninstall()
-        values = cache.layers[0].values[0, 0]
-        zeros = (values == 0).sum(-1)
-        self.assertTrue(bool((zeros[:8] >= 16).all()))  # aged out of the window: half the values zeroed
-        self.assertTrue(bool((zeros[8:] == 0).all()))   # the newest 32 tokens: exact
-
-
 class TaskRunTests(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(dir=ROOT))
@@ -292,21 +270,20 @@ class TaskRunTests(unittest.TestCase):
         self.assertEqual(configs[0]["name"], "qwen_spatial_gsm8k_dense")
         self.assertEqual(configs[-1]["tasks"], ["ceval-valid"])
 
-    def test_vector_tasks_keep_32_tokens_exact_but_calibration_does_not(self):
+    def test_vector_tasks_read_the_sink_and_window_dense_but_calibration_does_not(self):
         selections = self._selections("llama", "vector")
         for selection in selections:
-            tasks = selection["kv"]["pipeline"]
-            scored = selection["calibration_kv"]["pipeline"]
-            self.assertTrue(all(step["recent_window"] == 32 for step in tasks))
-            self.assertTrue(all("recent_window" not in step for step in scored))
-            self.assertEqual([{k: v for k, v in step.items() if k != "recent_window"} for step in tasks], scored)
+            self.assertEqual(selection["kv"]["dense_keys"], {"sink": 4, "window": 32})
+            self.assertNotIn("dense_keys", selection["calibration_kv"])
+            self.assertEqual(selection["kv"]["pipeline"], selection["calibration_kv"]["pipeline"])
             parse_kv_spec(selection["kv"])
-        self.assertTrue(all("recent_window" not in s for s in rerun.template("vector", rerun.MODELS["llama"])["pipeline"]))
+        self.assertNotIn("dense_keys", rerun.template("vector", rerun.MODELS["llama"]))
         run = rerun.tasks_run(SimpleNamespace(timing=None), "llama", "vector")
         compressed = [c for c in run["configurations"] if not c["name"].endswith("_dense")]
-        self.assertTrue(all(step["recent_window"] == 32 for c in compressed for step in c["kv"]["pipeline"]))
+        self.assertTrue(compressed and all(c["kv"]["dense_keys"] == {"sink": 4, "window": 32} for c in compressed))
+        self.assertTrue(all(c.get("batch_size", run["batch_size"]) == 1 for c in run["configurations"]))
 
-    def test_spatial_maps_have_no_recent_window(self):
+    def test_spatial_maps_have_no_dense_keys(self):
         for selection in self._selections("qwen", "spatial"):
             self.assertEqual(selection["kv"], selection["calibration_kv"])
 
@@ -315,7 +292,7 @@ class TaskRunTests(unittest.TestCase):
         run = rerun.tasks_run(SimpleNamespace(timing=None), "codellama", "vector")
         self.assertEqual({c["tasks"][0] for c in run["configurations"]}, {"humaneval_codellama"})
         self.assertEqual(len(run["configurations"]), 1 + len(rerun.METHODS["vector"].budgets))  # dense, budgets
-        self.assertEqual(run["batch_size"], rerun.BATCH_SIZE)
+        self.assertEqual(run["batch_size"], 1)  # the sink + window path runs one sequence at a time
 
 
 if __name__ == "__main__":

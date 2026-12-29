@@ -1,7 +1,8 @@
 """Attach or skip KV compression for one configuration.
 
 install(lm, spec) is a no-op for an empty pipeline (dense baseline). Otherwise
-it checks layer indices against the decoder and patches Cache.update. Always
+it checks layer indices against the decoder and patches Cache.update (and, with
+``kv.dense_keys``, the attention function: window.py). Always
 call the returned uninstall() so the next configuration can use a different spec.
 """
 
@@ -28,9 +29,16 @@ def install(lm: Any, spec: KvSpec) -> Callable[[], None]:
 
     active = query.transforms(spec)
     uninstall_query = query.install(_decoder_config(lm).model_type, active) if active else _noop
-    uninstall_cache = patch_cache_update(spec, _rope_tables(lm))
+    rope = _rope_tables(lm)
+    uninstall_cache = patch_cache_update(spec, rope)
+    uninstall_attention = _noop
+    if spec.dense_keys is not None:
+        from engine.kv_compress.window import patch_attention
+
+        uninstall_attention = patch_attention(spec, getattr(_decoder_config(lm), "_attn_implementation", None), rope)
 
     def uninstall() -> None:
+        uninstall_attention()
         uninstall_cache()
         uninstall_query()
 
