@@ -83,57 +83,5 @@ def mixed_precision(k_layers="all", v_layers="all", query_int8=False):
     return _step("mixed_precision", k_layers, v_layers, bits=4, block_outliers=1, **extra)
 
 
-# Calibrated outlier channels for Llama 3.1 8B (compression_topics/turboquant_mse/scripts/calibrate_outliers.py).
-TURBOQUANT_OUTLIER_TABLE = "compression_topics/turboquant_mse/calibration/llama31_8b_outliers.json"
-
-
-# Newest tokens kept exact in every TurboQuant run: 32 (since 2026-11-16; 128 from 2026-11-13 until
-# then). With the contract tasks' short prompts, 128 kept most of each prompt exact.
-TURBOQUANT_RECENT_WINDOW = 32
-# Exact window while calibrating per-slot bit widths (WikiText sweep, joint-KL search), 32 since
-# 2026-11-15; now the same as the task window.
-TURBOQUANT_CALIBRATION_WINDOW = TURBOQUANT_RECENT_WINDOW
-
-
-def turboquant_mse(k_layers="all", v_layers="all", bits=4, outliers=0, outlier_bits=None, outlier_table=None,
-                   signs="rope_pairs", recent_window=TURBOQUANT_RECENT_WINDOW, rotation="hadamard",
-                   codebook="gaussian", outlier_group=0, part_size=0, rope_dim=0):
-    """Randomized Hadamard rotation and a fixed codebook, with an fp16 norm. Post-RoPE.
-
-    The sweep climber sets the level per slot: dense, then 4, 3, 2.5 (2 bits + 64 outlier
-    channels at 3) and 2 bits. ``outliers`` > 0 quantizes that many calibrated channels per
-    head separately at ``outlier_bits`` (default ``bits`` + 1). ``signs="rope_pairs"`` shares
-    one random sign per RoPE pair; ``signs="independent"`` writes no ``signs`` key, the
-    identity of runs made before that option existed. The split options are only written when used.
-
-    ``recent_window`` (default 32 since 2026-11-16; 128 before): the newest tokens stay exact; 0 writes no key,
-    the identity of runs made before the window. ``rotation="orthogonal"`` and ``codebook="beta"`` are
-    the paper-faithful variants (one LongBench check), written only when used; so is
-    ``outlier_group`` (dynamic outliers per group of tokens instead of the table, that check only).
-    ``part_size`` (independent TurboQuant vectors of that many dimensions, e.g. 128 for Qwen3.5's
-    256-dim heads) and ``rope_dim`` (partial RoPE: sign pairs within the first ``rope_dim`` dims) are
-    written only when set.
-    """
-    options = {} if signs == "independent" else {"signs": str(signs)}
-    if recent_window:
-        options["recent_window"] = int(recent_window)
-    if rotation != "hadamard":
-        options["rotation"] = str(rotation)
-    if codebook != "gaussian":
-        options["codebook"] = str(codebook)
-    if part_size:
-        options["part_size"] = int(part_size)
-    if rope_dim:
-        options["rope_dim"] = int(rope_dim)
-    if outliers:
-        if outlier_group:
-            options.update(outliers=int(outliers), outlier_group=int(outlier_group))
-        else:
-            options.update(outliers=int(outliers), outlier_table=str(outlier_table))
-        if outlier_bits is not None:
-            options["outlier_bits"] = int(outlier_bits)
-    return _step("turboquant_mse", k_layers, v_layers, bits=int(bits), **options)
-
-
 SPARSIFY_48 = sparsify_nm("all", "all")
 CHECKSPARSE_L1_50 = checksparse_l1("all", "all", tile=8, prune_pct=50)

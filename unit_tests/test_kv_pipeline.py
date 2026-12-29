@@ -208,7 +208,7 @@ class SparsifyNmTests(unittest.TestCase):
 
 
 class PromptAttentionTests(unittest.TestCase):
-    _STEP = {"method": "turboquant_mse", "k_layers": "all", "v_layers": "all", "bits": 2}
+    _STEP = {"method": "vector_compress", "k_layers": "all", "v_layers": "all", "prune_pct": 50}
 
     def test_default_is_compressed_and_not_written(self):
         spec = parse_kv_spec({"pipeline": [self._STEP]})
@@ -256,12 +256,12 @@ class PromptAttentionTests(unittest.TestCase):
 
 
 class RecentWindowTests(unittest.TestCase):
-    _STEP = {"method": "turboquant_mse", "k_layers": "all", "v_layers": "all", "bits": 2, "recent_window": 4}
+    _STEP = {"method": "vector_compress", "k_layers": "all", "v_layers": "all", "prune_pct": 50, "recent_window": 4}
 
     def _expected(self, tensor, target):
-        from compression_topics.turboquant_mse.algorithms.turboquant_mse import apply as turboquant
+        from compression_topics.vector.algorithms.vector_compress import apply as vector
 
-        return turboquant(tensor, layer_idx=0, target=target, bits=2)
+        return vector(tensor, layer_idx=0, target=target, prune_pct=50)
 
     def test_newest_tokens_stay_exact_and_older_ones_are_compressed_as_they_age(self):
         from transformers.cache_utils import DynamicCache
@@ -300,7 +300,7 @@ class RecentWindowTests(unittest.TestCase):
         finally:
             uninstall()
 
-    def test_window_is_a_turboquant_option_only(self):
+    def test_window_is_rejected_where_unsupported(self):
         with self.assertRaises(ValueError):
             parse_kv_spec({"pipeline": [{"method": "sparsify_nm", "k_layers": "all", "v_layers": "all",
                                          "recent_window": 4}]})

@@ -151,18 +151,13 @@ class ApplyTests(unittest.TestCase):
 
 
 class RungTests(unittest.TestCase):
-    def test_prune_climbs_three_rungs_turboquant_mse_climbs_bit_widths_and_spatial_is_on_or_off(self):
+    def test_sparsity_climbs_three_rungs_and_sparsify_is_on_or_off(self):
         self.assertEqual([rung.level for rung in rungs_for("vector_compress")], [25, 50, 75])
         self.assertEqual([rung.fraction for rung in rungs_for("vector_compress")], [0.25, 0.50, 0.75])
         self.assertEqual([rung.level for rung in rungs_for("vector_compress_pair")], [25, 50, 75])
         pool = rungs_for("sparsify_nm")
         self.assertEqual(pool[0].level, 50)
         self.assertAlmostEqual(pool[0].fraction, 0.5)
-        turboquant_mse_rungs = rungs_for("turboquant_mse")
-        self.assertEqual([rung.level for rung in turboquant_mse_rungs], [4, 3, 2.5, 2])
-        self.assertAlmostEqual(turboquant_mse_rungs[0].fraction, 0.75)
-        self.assertAlmostEqual(turboquant_mse_rungs[2].fraction, 1 - 2.5 / 16)
-        self.assertAlmostEqual(turboquant_mse_rungs[-1].fraction, 14 / 16)
         with self.assertRaises(ValueError):
             rungs_for("not_a_method")
 

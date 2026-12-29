@@ -99,21 +99,13 @@ def slot_from_kv(kv: dict | None) -> Slot | None:
     return slot
 
 
-# TurboQuant's half-bit rung: bits + 0.5 = half of a 128-channel head at bits + 1.
-TURBOQUANT_HALF_OUTLIERS = 64
-TURBOQUANT_HEAD_DIM = 128
-
-
 def _level(pct):
-    """Whole levels stay ints (keys and names as before); TurboQuant's 2.5 stays 2.5."""
+    """Whole levels stay ints (keys and names as before); fractional ones (vector's 37.5) stay floats."""
     return int(pct) if float(pct).is_integer() else float(pct)
 
 
 def _set_level(step: dict, pct) -> None:
     method = step.get("method")
-    if method == "turboquant_mse":
-        _set_turboquant_level(step, pct)
-        return
     if method == "quantize":
         step["bits"] = int(pct)
         return
@@ -130,10 +122,6 @@ def _set_level(step: dict, pct) -> None:
 def _level_from_step(step: dict) -> int | None:
     if not step:
         return None
-    if step.get("method") == "turboquant_mse" and step.get("bits") is not None:
-        bits, outliers = int(step["bits"]), int(step.get("outliers") or 0)
-        high = int(step.get("outlier_bits") or bits + 1)
-        return _level(bits + outliers * (high - bits) / TURBOQUANT_HEAD_DIM)
     if step.get("method") == "quantize" and step.get("bits") is not None:
         return int(step["bits"])
     if step.get("method") == "spatial" and step.get("saving") is not None:
@@ -141,23 +129,6 @@ def _level_from_step(step: dict) -> int | None:
     if step.get("prune_pct") is not None:
         return _level(step["prune_pct"])
     return None
-
-
-def _set_turboquant_level(step: dict, level) -> None:
-    """Whole bits: plain TurboQuant. bits + 0.5: 64 calibrated outlier channels at bits + 1."""
-    from catalog.compressions import TURBOQUANT_OUTLIER_TABLE
-
-    bits, half = divmod(float(level), 1)
-    if half not in (0.0, 0.5):
-        raise ValueError(f"turboquant_mse level must be whole or half bits, got {level}")
-    step["bits"] = int(bits)
-    step.pop("outlier_bits", None)
-    if half:
-        step["outliers"] = TURBOQUANT_HALF_OUTLIERS
-        step.setdefault("outlier_table", TURBOQUANT_OUTLIER_TABLE)
-    else:
-        step.pop("outliers", None)
-        step.pop("outlier_table", None)
 
 
 def _as_index_list(value, label: str) -> list[int]:

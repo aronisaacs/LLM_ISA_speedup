@@ -60,7 +60,7 @@ def load_sweep_scores(
     """Return (dense score, singleton rows). ``delta`` is quality lost versus dense.
 
     ``step_filter(step)``, if given, keeps only singletons whose pipeline step passes it
-    (e.g. one TurboQuant sign scheme), so two variants with the same levels do not mix.
+    (e.g. one variant's options), so two variants with the same levels do not mix.
 
     With no directory, rows come from ``results.json``. ``method`` keeps
     only that pipeline (plus the dense baseline).

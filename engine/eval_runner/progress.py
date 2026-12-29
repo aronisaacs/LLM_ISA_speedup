@@ -95,9 +95,6 @@ def kv_brief(spec) -> str:
                 parts.append(f"vector |x|<{step.get('threshold', '?')}")
         elif method == "vector_compress_pair":
             parts.append(f"vector rope-pairs dropped={step.get('prune_pct', '?')}%")
-        elif method == "turboquant_mse":
-            outliers = f" +{step['outliers']} outliers" if step.get("outliers") else ""
-            parts.append(f"hadamard bits={step.get('bits', '?')}{outliers}")
         elif method == "quantize":
             parts.append(f"quantize int{step.get('bits', '?')} group={step.get('group', '?')}")
         else:
