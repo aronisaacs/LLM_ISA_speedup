@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from catalog.compressions import CHECKSPARSE_L1_50, DENSE, SPARSIFY_48, vector_compress
+from catalog.compressions import DENSE, vector_compress
 from catalog.tasks import WIKITEXT_FULL
 from engine.eval_runner.device import apply_device, available_device
 from engine.eval_runner.load_run import grid, load_run
@@ -37,7 +37,7 @@ class LoadRunTests(unittest.TestCase):
     def test_grid_crosses_methods_then_tasks(self):
         configurations = grid(
             results="results",
-            methods=(("dense", DENSE), ("sparsify48", SPARSIFY_48)),
+            methods=(("dense", DENSE), ("vector50", vector_compress(prune_pct=50))),
             tasks=(ARC_EASY_TINY, GSM8K_TINY),
             model_tag="llama32_1b",
         )
@@ -47,8 +47,8 @@ class LoadRunTests(unittest.TestCase):
             [
                 "llama32_1b_arc_easy_dense",
                 "llama32_1b_gsm8k_dense",
-                "llama32_1b_arc_easy_sparsify48",
-                "llama32_1b_gsm8k_sparsify48",
+                "llama32_1b_arc_easy_vector50",
+                "llama32_1b_gsm8k_vector50",
             ],
         )
         self.assertEqual(configurations[0]["tasks"], ["arc_easy"])
@@ -80,11 +80,8 @@ class LoadRunTests(unittest.TestCase):
 
     def test_catalog_compressions_parse(self):
         self.assertTrue(parse_kv_spec(DENSE).is_identity())
-        sparse = parse_kv_spec(SPARSIFY_48)
-        self.assertEqual(sparse.pipeline[0].method, "sparsify_nm")
-        check = parse_kv_spec(CHECKSPARSE_L1_50)
-        self.assertEqual(check.pipeline[0].method, "checksparse_l1")
-        self.assertEqual(check.pipeline[0].kwargs["prune_pct"], 50)
+        dropped = parse_kv_spec(vector_compress(prune_pct=50))
+        self.assertEqual(dropped.pipeline[0].kwargs["prune_pct"], 50)
         vector = parse_kv_spec(vector_compress(threshold=0.1))
         self.assertEqual(vector.pipeline[0].method, "vector_compress")
         self.assertEqual(vector.pipeline[0].kwargs["threshold"], 0.1)

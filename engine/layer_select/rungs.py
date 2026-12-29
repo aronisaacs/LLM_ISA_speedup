@@ -17,8 +17,6 @@ class Rung:
 
 
 SPARSITY = (Rung(25, 0.25), Rung(50, 0.50), Rung(75, 0.75))
-# 4:8 sparsify is on or off for a slot. It drops half the slot.
-_ON_SPARSIFY = (Rung(50, 0.5),)
 # int8 removes half a slot. int4 removes three quarters. Milder code first.
 QUANT = (Rung(8, 0.5), Rung(4, 0.75))
 
@@ -26,9 +24,6 @@ QUANT = (Rung(8, 0.5), Rung(4, 0.75))
 RUNGS = {
     "vector_compress": SPARSITY,
     "vector_compress_pair": SPARSITY,
-    "checksparse_l1": SPARSITY,
-    "checksparse_row": SPARSITY,
-    "sparsify_nm": _ON_SPARSIFY,
     "quantize": QUANT,
 }
 

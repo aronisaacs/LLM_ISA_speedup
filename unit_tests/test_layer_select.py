@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from catalog.compressions import CHECKSPARSE_L1_50, SPARSIFY_48, checksparse_l1, sparsify_nm
+from catalog.compressions import vector_compress
 from engine.kv_compress.spec import parse_kv_spec
 from engine.layer_select.apply import kv_for_assignment, kv_for_slot, kv_for_slots, parse_singleton, slot_from_kv
 from engine.layer_select.greedy.rank_fill import rank_fill
@@ -15,6 +15,8 @@ from engine.layer_select.levels import LEVELS, next_level
 from engine.layer_select.rungs import rungs_for
 from engine.layer_select.scores import ScoreRow, load_sweep_scores, task_score, word_perplexity
 from engine.layer_select.slots import Slot, all_slots
+
+VECTOR_50 = vector_compress(prune_pct=50)
 from engine.layer_select.sweep import expand_singleton_configs
 
 
@@ -38,8 +40,8 @@ class SweepExpanderTests(unittest.TestCase):
     def test_dense_plus_each_key_and_value_at_each_rung(self):
         configs = expand_singleton_configs(
             n_layers=2,
-            method_kv=CHECKSPARSE_L1_50,
-            method_tag="checksparse",
+            method_kv=VECTOR_50,
+            method_tag="vector",
             results_dir="results/sweep",
             name_prefix="m",
         )
@@ -57,20 +59,6 @@ class SweepExpanderTests(unittest.TestCase):
         )
         self.assertEqual({slot.target for slot, _level in parsed}, {"k", "v"})
         self.assertEqual({level for _slot, level in parsed}, {25, 50, 75})
-
-    def test_on_off_method_has_one_rung_and_no_prune_percent(self):
-        configs = expand_singleton_configs(
-            n_layers=2,
-            method_kv=sparsify_nm(),
-            method_tag="sparsify_nm",
-            results_dir="results/sweep",
-            name_prefix="m",
-        )
-        self.assertEqual(len(configs), 1 + 4)
-        step = configs[1]["kv"]["pipeline"][0]
-        self.assertEqual(step["method"], "sparsify_nm")
-        self.assertNotIn("prune_pct", step)
-        self.assertEqual(parse_singleton(configs[1]["kv"]), (Slot(0, "k"), 50))
 
 
 def _row(slot, level, delta, dense=10.0):
@@ -133,31 +121,28 @@ class RankFillTests(unittest.TestCase):
 class ApplyTests(unittest.TestCase):
     def test_mixed_levels_parse_as_two_steps(self):
         assignment = {Slot(1, "k"): 25, Slot(3, "k"): 50, Slot(2, "v"): 25}
-        kv = kv_for_assignment(checksparse_l1("all", "all"), assignment)
+        kv = kv_for_assignment(VECTOR_50, assignment)
         spec = parse_kv_spec(kv)
         self.assertEqual(len(spec.pipeline), 2)
         by_pct = {step.kwargs["prune_pct"]: step for step in spec.pipeline}
         self.assertEqual(by_pct[25].k_layers, frozenset({1}))
         self.assertEqual(by_pct[25].v_layers, frozenset({2}))
         self.assertEqual(by_pct[50].k_layers, frozenset({3}))
-        empty = parse_kv_spec(kv_for_assignment(CHECKSPARSE_L1_50, {}))
+        empty = parse_kv_spec(kv_for_assignment(VECTOR_50, {}))
         self.assertTrue(empty.is_identity())
 
     def test_uniform_slots_still_work(self):
-        kv = kv_for_slots(SPARSIFY_48, [Slot(1, "k"), Slot(2, "v")])
+        kv = kv_for_slots(VECTOR_50, [Slot(1, "k"), Slot(2, "v")])
         spec = parse_kv_spec(kv)
-        self.assertEqual(spec.pipeline[0].method, "sparsify_nm")
-        self.assertEqual(slot_from_kv(kv_for_slot(CHECKSPARSE_L1_50, Slot(4, "v"), level=50)), Slot(4, "v"))
+        self.assertEqual(spec.pipeline[0].k_layers, frozenset({1}))
+        self.assertEqual(slot_from_kv(kv_for_slot(VECTOR_50, Slot(4, "v"), level=50)), Slot(4, "v"))
 
 
 class RungTests(unittest.TestCase):
-    def test_sparsity_climbs_three_rungs_and_sparsify_is_on_or_off(self):
+    def test_sparsity_climbs_three_rungs(self):
         self.assertEqual([rung.level for rung in rungs_for("vector_compress")], [25, 50, 75])
         self.assertEqual([rung.fraction for rung in rungs_for("vector_compress")], [0.25, 0.50, 0.75])
         self.assertEqual([rung.level for rung in rungs_for("vector_compress_pair")], [25, 50, 75])
-        pool = rungs_for("sparsify_nm")
-        self.assertEqual(pool[0].level, 50)
-        self.assertAlmostEqual(pool[0].fraction, 0.5)
         with self.assertRaises(ValueError):
             rungs_for("not_a_method")
 
@@ -174,8 +159,8 @@ class ScoreReaderTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)
             dump(folder / "dense.json", 10.0, {"pipeline": []})
-            dump(folder / "k0p25.json", 10.4, kv_for_slot(CHECKSPARSE_L1_50, Slot(0, "k"), level=25))
-            dump(folder / "k0p50.json", 11.0, kv_for_slot(CHECKSPARSE_L1_50, Slot(0, "k"), level=50))
+            dump(folder / "k0p25.json", 10.4, kv_for_slot(VECTOR_50, Slot(0, "k"), level=25))
+            dump(folder / "k0p50.json", 11.0, kv_for_slot(VECTOR_50, Slot(0, "k"), level=50))
             dense_ppl, rows = load_sweep_scores(folder)
             self.assertEqual(dense_ppl, 10.0)
             by_key = {(row.slot, row.level): row.delta for row in rows}

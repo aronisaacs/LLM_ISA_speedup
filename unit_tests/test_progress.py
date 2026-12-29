@@ -14,28 +14,14 @@ class ProgressTests(unittest.TestCase):
         self.assertEqual(format_hms(75), "1m 15s")
         self.assertEqual(format_hms(3661), "1h 01m")
 
-    def test_kv_brief_dense_and_sparsify(self):
+    def test_kv_brief_dense_and_vector(self):
         dense = SimpleNamespace(to_dict=lambda: {"pipeline": []})
-        sparse = SimpleNamespace(
-            to_dict=lambda: {
-                "pipeline": [{"method": "sparsify_nm", "k_layers": "all", "v_layers": "all"}]
-            }
-        )
-        checksparse = SimpleNamespace(
-            to_dict=lambda: {
-                "pipeline": [
-                    {"method": "checksparse_l1", "tile": 8, "prune_pct": 50, "k_layers": "all", "v_layers": "all"}
-                ]
-            }
-        )
         vector = SimpleNamespace(
             to_dict=lambda: {
                 "pipeline": [{"method": "vector_compress", "threshold": 0.25, "k_layers": "all", "v_layers": "all"}]
             }
         )
         self.assertEqual(kv_brief(dense), "dense")
-        self.assertEqual(kv_brief(sparse), "sparsify 4:8")
-        self.assertEqual(kv_brief(checksparse), "checksparse L1 tile=8 dropped=50%")
         self.assertEqual(kv_brief(vector), "vector |x|<0.25")
 
     def test_summarize_scores_picks_primary_metric(self):

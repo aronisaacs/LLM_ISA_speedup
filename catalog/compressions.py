@@ -1,7 +1,7 @@
 """kv.pipeline dicts used by run files.
 
 Each helper returns {"pipeline": [one step]}. Dense is an empty pipeline.
-Layer lists stay here so a run can say sparsify_nm([20], []) without copying JSON.
+Layer lists stay here so a run can say vector_compress([20], [], prune_pct=50) without copying JSON.
 """
 
 from __future__ import annotations
@@ -16,21 +16,6 @@ def _step(method: str, k_layers, v_layers, **kwargs) -> dict[str, Any]:
     payload = {"method": method, "k_layers": k_layers, "v_layers": v_layers}
     payload.update(kwargs)
     return {"pipeline": [payload]}
-
-
-def sparsify_nm(k_layers="all", v_layers="all"):
-    """Keep the 4 largest-magnitude values in each tile of 8. The ratio is fixed."""
-    return _step("sparsify_nm", k_layers, v_layers)
-
-
-def checksparse_l1(k_layers="all", v_layers="all", tile=8, prune_pct=50):
-    """Zero the weakest L1 tiles of each KV head (checksparse, per head)."""
-    return _step("checksparse_l1", k_layers, v_layers, tile=tile, prune_pct=prune_pct)
-
-
-def checksparse_row(k_layers="all", v_layers="all", tile=8, prune_pct=50):
-    """Zero the weakest L1 tiles across all KV heads of each token (checksparse, per token)."""
-    return _step("checksparse_row", k_layers, v_layers, tile=tile, prune_pct=prune_pct)
 
 
 def vector_compress(k_layers="all", v_layers="all", threshold=0.0, prune_pct=None, rescale="none"):
@@ -78,5 +63,3 @@ def mixed_precision(k_layers="all", v_layers="all", query_int8=False):
     return _step("mixed_precision", k_layers, v_layers, bits=4, block_outliers=1, **extra)
 
 
-SPARSIFY_48 = sparsify_nm("all", "all")
-CHECKSPARSE_L1_50 = checksparse_l1("all", "all", tile=8, prune_pct=50)

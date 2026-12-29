@@ -1,8 +1,7 @@
 """Unit tests for kv_compress: spec parsing, identity install, and KV methods.
 
 Does not load a full LLM. Covers JSON validation, Cache.update wrapping,
-sparsify 4:8, checksparse L1 tiles, per-scalar vector_compress, and
-RoPE-paired keys.
+per-scalar vector_compress, and RoPE-paired keys.
 """
 
 import unittest
@@ -113,56 +112,14 @@ class PipelineAndInstallTests(unittest.TestCase):
         self.assertIs(Cache.update, original)
 
 
-class SparsifyNmTests(unittest.TestCase):
-    def test_keeps_m_largest_per_tile(self):
-        spec = parse_kv_spec(
-            {
-                "pipeline": [
-                    {
-                        "method": "sparsify_nm",
-                        "k_layers": "all",
-                        "v_layers": "all",
-                    }
-                ]
-            }
-        )
-        key = torch.tensor(
-            [1.0, -9.0, 2.0, 3.0, -4.0, 8.0, 0.5, -0.1, 10.0, 1.0, -7.0, 0.0, 2.0, -3.0, 6.0, 0.2]
-        ).reshape(1, 1, 1, 16)
-        value = torch.arange(16, dtype=torch.float32).reshape(1, 1, 1, 16)
-        out_key, out_value = compress_kv(key, value, layer_idx=0, spec=spec)
-
-        self.assertEqual(tuple(out_key.shape), tuple(key.shape))
-        zeros_per_tile = (out_key.reshape(2, 8) == 0).sum(dim=-1)
-        nonzero_per_tile = (out_key.reshape(2, 8) != 0).sum(dim=-1)
-        self.assertTrue(torch.equal(zeros_per_tile, torch.tensor([4, 4])))
-        self.assertTrue(torch.equal(nonzero_per_tile, torch.tensor([4, 4])))
-        # Tile 0 magnitudes: 1,9,2,3,4,8,0.5,0.1 → keep 9,8,4,3 → values -9,8,-4,3
-        self.assertTrue(
-            torch.equal(out_key.reshape(2, 8)[0], torch.tensor([0.0, -9.0, 0.0, 3.0, -4.0, 8.0, 0.0, 0.0]))
-        )
-
-        value_tiles = out_value.reshape(2, 8)
-        for tile, original in zip(value_tiles, value.reshape(2, 8)):
-            self.assertEqual(int((tile != 0).sum()), 4)
-            kept = original.abs().topk(4).indices
-            self.assertTrue(torch.equal(tile[kept], original[kept]))
-            dropped = torch.ones(8, dtype=torch.bool)
-            dropped[kept] = False
-            self.assertTrue(torch.all(tile[dropped] == 0))
-
-    def test_ratio_is_not_configurable(self):
-        with self.assertRaisesRegex(ValueError, "unknown options"):
-            parse_kv_spec(
-                {"pipeline": [{"method": "sparsify_nm", "m": 6, "k_layers": "all", "v_layers": "all"}]}
-            )
-
+class LayerSelectionTests(unittest.TestCase):
     def test_skips_layers_not_selected(self):
         spec = parse_kv_spec(
             {
                 "pipeline": [
                     {
-                        "method": "sparsify_nm",
+                        "method": "vector_compress",
+                        "prune_pct": 50,
                         "k_layers": [1],
                         "v_layers": [],
                     }
@@ -178,14 +135,15 @@ class SparsifyNmTests(unittest.TestCase):
         self.assertEqual(int((out_key == 0).sum()), 4)
         self.assertTrue(torch.equal(out_value, value))
 
-    def test_install_patches_and_sparsifies_cache_update(self):
+    def test_install_patches_and_compresses_cache_update(self):
         from transformers.cache_utils import Cache, DynamicCache
 
         spec = parse_kv_spec(
             {
                 "pipeline": [
                     {
-                        "method": "sparsify_nm",
+                        "method": "vector_compress",
+                        "prune_pct": 50,
                         "k_layers": "all",
                         "v_layers": "all",
                     }
@@ -253,50 +211,6 @@ class PromptAttentionTests(unittest.TestCase):
             self.assertFalse(torch.allclose(out_key, key))
         finally:
             uninstall()
-
-
-class ChecksparseL1Tests(unittest.TestCase):
-    def test_zeros_weakest_tiles_by_l1(self):
-        spec = parse_kv_spec(
-            {
-                "pipeline": [
-                    {
-                        "method": "checksparse_l1",
-                        "tile": 8,
-                        "prune_pct": 50,
-                        "k_layers": "all",
-                        "v_layers": [],
-                    }
-                ]
-            }
-        )
-        # Tile 0 L1=8, tile 1 L1=0.8 → drop tile 1.
-        key = torch.tensor(
-            [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1]
-        ).reshape(1, 1, 1, 16)
-        value = key + 1
-        out_key, out_value = compress_kv(key, value, layer_idx=0, spec=spec)
-        self.assertTrue(torch.equal(out_key.reshape(16)[:8], key.reshape(16)[:8]))
-        self.assertTrue(torch.equal(out_key.reshape(16)[8:], torch.zeros(8)))
-        self.assertTrue(torch.equal(out_value, value))
-
-    def test_prune_zero_is_identity(self):
-        spec = parse_kv_spec(
-            {
-                "pipeline": [
-                    {
-                        "method": "checksparse_l1",
-                        "tile": 8,
-                        "prune_pct": 0,
-                        "k_layers": "all",
-                        "v_layers": "all",
-                    }
-                ]
-            }
-        )
-        key = torch.arange(8, dtype=torch.float32).reshape(1, 1, 1, 8)
-        out_key, _ = compress_kv(key, key, layer_idx=0, spec=spec)
-        self.assertTrue(torch.equal(out_key, key))
 
 
 class VectorCompressTests(unittest.TestCase):

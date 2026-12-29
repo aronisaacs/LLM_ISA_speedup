@@ -82,13 +82,7 @@ def kv_brief(spec) -> str:
     parts = []
     for step in pipeline:
         method = step.get("method", "?")
-        if method == "sparsify_nm":
-            parts.append("sparsify 4:8")
-        elif method == "checksparse_l1":
-            parts.append(f"checksparse L1 tile={step.get('tile', '?')} dropped={step.get('prune_pct', '?')}%")
-        elif method == "checksparse_row":
-            parts.append(f"checksparse row tile={step.get('tile', '?')} dropped={step.get('prune_pct', '?')}%")
-        elif method == "vector_compress":
+        if method == "vector_compress":
             if step.get("prune_pct") is not None:
                 parts.append(f"vector dropped={step.get('prune_pct')}%")
             else:

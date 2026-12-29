@@ -112,8 +112,7 @@ def _set_level(step: dict, pct) -> None:
     if method == "spatial":  # the level is the slot's saving in percent
         step["saving"] = pct / 100
         return
-    if method in {"vector_compress", "vector_compress_pair",
-                  "checksparse_l1", "checksparse_row"}:
+    if method in {"vector_compress", "vector_compress_pair"}:
         step["prune_pct"] = _level(pct) if method == "vector_compress" else int(pct)  # vector: 37.5 too
         if method == "vector_compress":
             step.pop("threshold", None)

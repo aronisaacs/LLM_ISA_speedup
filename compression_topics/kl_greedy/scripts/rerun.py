@@ -143,11 +143,6 @@ METHODS = {
     "vector": Method((25, 37.5, 50, 62.5, 75, 87.5),
                      (0.10, 0.20, 0.30, 0.40, 0.50, 0.55, 0.60, 0.65, 0.70, 0.75, 0.80), 37,
                      BATCH_SIZE, 1),  # C-Eval at 1: the sink needs each row's padding, which log-likelihoods lack
-    # Vector with each stored K and V vector rescaled to its original length (2026-11-26, after the
-    # scale check: KL 6-22 % lower on the vector maps): same levels and budgets, its own singles and maps.
-    "vector_rescale": Method((25, 37.5, 50, 62.5, 75, 87.5),
-                             (0.10, 0.20, 0.30, 0.40, 0.50, 0.55, 0.60, 0.65, 0.70, 0.75, 0.80), 37,
-                             BATCH_SIZE, 1),
     # Spatial aligns each row's windows at its first real token from the attention mask, which lm-eval
     # passes to generate (left padding) but not to log-likelihood calls (right padding, no mask): C-Eval
     # runs one question at a time.
@@ -161,8 +156,8 @@ def template(method: str, model: Model, *, tasks: bool = False) -> dict:
 
     ``tasks``: the task runs' variant (vector reads the sink and window dense there: ``VECTOR_DENSE_KEYS``).
     """
-    if method in ("vector", "vector_rescale"):
-        kv = method_template(vector_compress(prune_pct=25, rescale="length" if method == "vector_rescale" else "none"))
+    if method == "vector":
+        kv = method_template(vector_compress(prune_pct=25))
         return {**kv, "dense_keys": dict(VECTOR_DENSE_KEYS)} if tasks else kv
     from compression_topics.spatial.algorithms.methods import SpatialConfig
 
@@ -183,7 +178,7 @@ def saving(method: str, model: Model, slot: Slot, level: int) -> float:
     """Fraction of the slot's dense bits saved at ``level``, net of the format's metadata."""
     if level <= 0:
         return 0.0
-    if method in ("vector", "vector_rescale"):
+    if method == "vector":
         return net_saving("vector_compress", slot.target, level, model.head_dim)
     from compression_topics.spatial.algorithms.windows import block_bits
 
