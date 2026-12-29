@@ -84,6 +84,21 @@ def _block(module, query, key_dense, value_dense, key_compressed, value_compress
     return out.transpose(1, 2).contiguous()
 
 
+def count_pairs(queries: int, keys: int, sink: int, window: int) -> None:
+    """Add this call's causal pairs, and those read dense, to ``metrics.DENSE_PAIRS`` (the queries are the last
+    positions; every layer adds the same share, so the pooled share is the per-sequence one)."""
+    from engine.kv_compress import metrics
+
+    dense = total = 0
+    for pos in range(keys - queries, keys):
+        seen = pos + 1
+        in_window = min(seen, window)
+        dense += in_window + max(0, min(sink, seen - in_window))
+        total += seen
+    metrics.DENSE_PAIRS["dense"] += dense
+    metrics.DENSE_PAIRS["total"] += total
+
+
 def patch_attention(spec: KvSpec, attn_implementation: str, rope=None) -> Callable[[], None]:
     """Wrap the model's attention function so marked layers attend through the sink + window.
 
@@ -106,6 +121,7 @@ def patch_attention(spec: KvSpec, attn_implementation: str, rope=None) -> Callab
         if key_compressed is key and value_compressed is value:  # nothing compressed in this layer
             return _fallback(original, module)(module, query, key, value, attention_mask, *args, **kwargs)
         out = window_attention(module, query, key, value, key_compressed, value_compressed, sink, window)
+        count_pairs(query.size(-2), key.size(-2), sink, window)
         return out, None
 
     ALL_ATTENTION_FUNCTIONS[name] = attention

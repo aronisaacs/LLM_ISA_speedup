@@ -36,10 +36,11 @@ Models and tasks: Llama 3.1 8B-Instruct and Qwen3.5-9B (thinking off; only its 8
 layers have a KV cache) on C-Eval 5-shot, GSM8K and HumanEval-instruct; CodeLlama 7B (base) on
 HumanEval with its body-indent prompt.
 
-Saving is nominal: the map's saving as if every token were compressed. Tokens the window keeps
-exact are not subtracted (spatial: the last 0-31; vector tasks: the sink and window), so on these tasks
-(~400-1100 tokens per sequence) the true saving is a few points lower: spatial's measured storage
-is 95-98 % of nominal; vector, unmeasured, about 92-96 % by token count.
+Saving: spatial's is nominal, the map's saving as if every token were compressed (the last 0-31 tokens
+kept dense are not subtracted; its measured storage is 95-98 % of nominal on these tasks). Vector's follows
+Mustafa's convention: net = map net x (1 - dense share), the dense share being the part of all causal
+(query, key) pairs that the sink + window reads dense, counted in each task run (``dense_pairs`` in its
+result) and so per model, task and budget; the table shows it per task beside the map's net saving.
 
 Everything resumes: singles are saved after every chunk of candidates, task rows already in
 results.json are skipped. Outputs: ``compression_topics/kl_greedy/results/<model>/<method>/``.
@@ -611,18 +612,27 @@ def table(args, name: str, method: str) -> None:
     net = {s["tag"]: s["compression"] for s in json.loads((out / "selections.json").read_text())}
     net["dense"] = 0.0
     names = [t["name_task"] for t in MODELS[name].tasks]
-    cells = {}
+    cells, shares = {}, {}
     for configuration in run["configurations"]:
         task_key = configuration["tasks"][0]
         row = find_result(simulation_identity(base, configuration, parse_kv_spec(configuration["kv"])))
         task = next(t["name_task"] for t in MODELS[name].tasks if t["tasks"][0] == task_key)
         tag = configuration["output_path"].rsplit("_", 1)[1].removesuffix(".json")
         cells[(tag, task)] = None if row is None else row["scores"][task_key][METRICS[task_key]]
-    lines = [f"{name}/{method}" + "".join(f"{n:>20}" for n in names) + f"{'net saving':>12}"]
+        if row is not None and "dense_share" in row:  # sink + window: the pairs read dense save nothing
+            shares[(tag, task)] = row["dense_share"]
+    windowed = bool(shares)
+    lines = [f"{name}/{method}" + "".join(f"{n:>20}" + (f"{'net':>8}" if windowed else "") for n in names)
+             + f"{'map net' if windowed else 'net saving':>12}"]
     for tag in tags:
-        values = [cells.get((tag, n)) for n in names]
-        lines.append(f"{tag:<14}" + "".join(f"{'—':>20}" if v is None else f"{100 * v:19.1f}%" for v in values)
-                     + f"{100 * net[tag]:11.1f}%")
+        line = f"{tag:<14}"
+        for n in names:
+            value = cells.get((tag, n))
+            line += f"{'—':>20}" if value is None else f"{100 * value:19.1f}%"
+            if windowed:
+                share = shares.get((tag, n))
+                line += f"{'—':>8}" if share is None else f"{100 * net[tag] * (1 - share):7.1f}%"
+        lines.append(line + f"{100 * net[tag]:11.1f}%")
     text = "\n".join(lines)
     print(text, flush=True)
     (out / "table.txt").write_text(text + "\n")

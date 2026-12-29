@@ -55,6 +55,20 @@ class PairRuleTests(unittest.TestCase):
                 p = torch.softmax(q[0, head, i] @ k.T * 0.25, dim=-1)
                 torch.testing.assert_close(out[0, i, head], p @ v)
 
+    def test_pair_count_matches_the_mask(self):
+        from engine.kv_compress import metrics
+        from engine.kv_compress.window import count_pairs, dense_pairs
+
+        for queries, keys, sink, window in ((5, 12, 2, 3), (1, 40, 4, 32), (40, 40, 4, 32), (7, 7, 0, 0), (3, 9, 20, 1)):
+            metrics.reset_stats()
+            count_pairs(queries, keys, sink, window)
+            q = torch.arange(keys - queries, keys).view(-1, 1)
+            k = torch.arange(keys).view(1, -1)
+            causal = k <= q
+            self.assertEqual(metrics.DENSE_PAIRS["total"], int(causal.sum()))
+            self.assertEqual(metrics.DENSE_PAIRS["dense"], int((causal & dense_pairs(q, k, sink, window)).sum()))
+        metrics.reset_stats()
+
     def test_batch_above_one_is_refused(self):
         module = SimpleNamespace(num_key_value_groups=1, scaling=1.0)
         x = torch.randn(2, 1, 3, 4)
@@ -113,6 +127,19 @@ class TinyLlamaTests(unittest.TestCase):
         self.assertFalse(torch.allclose(mixed, dense))
         self.assertFalse(torch.allclose(mixed, plain))
         torch.testing.assert_close(mixed[:3], dense[:3])  # the first 3 prompt tokens see only sink/window keys
+
+    def test_a_run_counts_every_position_of_its_sequence(self):
+        from engine.kv_compress import metrics
+
+        metrics.reset_stats()
+        logits(self.model, windowed(self.kv, 2, 3), self.ids, steps=3)  # 10 prompt tokens, then 3 decode steps
+        pairs = metrics.dense_pairs_summary()
+        positions = range(13)
+        total = sum(p + 1 for p in positions)
+        dense = sum(min(p + 1, 3) + max(0, min(2, p + 1 - 3)) for p in positions)
+        self.assertEqual((pairs["dense"], pairs["total"]), (2 * dense, 2 * total))  # 2 layers, same share each
+        self.assertAlmostEqual(pairs["share"], dense / total)
+        metrics.reset_stats()
 
     def test_uninstall_restores_the_attention_function(self):
         from transformers.modeling_utils import ALL_ATTENTION_FUNCTIONS

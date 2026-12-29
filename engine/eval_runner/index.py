@@ -170,6 +170,8 @@ def _row_from_file(path: Path) -> dict | None:
     if budget is not None:
         row["budget"] = budget[0]
         row["planned_compression"] = budget[1]
+    if payload.get("dense_pairs"):  # sink + window runs: the share of (query, key) pairs read dense
+        row["dense_share"] = payload["dense_pairs"]["share"]
     if payload.get("storage"):
         row["storage"] = payload["storage"]
         metadata = next((c.get("metadata", {}) for c in payload.get("configs", {}).values()

@@ -92,9 +92,12 @@ def evaluate(lm, base, configuration, kv_spec, device, model_args):
             **eval_kwargs,
         )
     storage = metrics.storage_summary()
+    dense_pairs = metrics.dense_pairs_summary()
     gate_stats = metrics.pop_stats()
     if storage and isinstance(results, dict):
         results["storage"] = storage
+    if dense_pairs and isinstance(results, dict):
+        results["dense_pairs"] = dense_pairs
     if gate_stats and isinstance(results, dict):
         results["gate_stats"] = gate_stats
     return results
@@ -127,6 +130,8 @@ def shorten_result(payload: dict) -> dict:
     short = {"results": {task: _metrics(payload, task) for task in tasks}}
     if "storage" in payload:
         short["storage"] = payload["storage"]
+    if "dense_pairs" in payload:
+        short["dense_pairs"] = payload["dense_pairs"]
     short["results"] = {task: metrics for task, metrics in short["results"].items() if metrics}
     config = _short_config(payload)
     if config:
