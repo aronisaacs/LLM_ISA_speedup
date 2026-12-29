@@ -78,6 +78,9 @@ def evaluate(lm, base, configuration, kv_spec, device, model_args):
     }
     from engine.kv_compress import metrics
 
+    wanted_samples = eval_kwargs["log_samples"]
+    if kv_spec.dense_keys is not None:  # the dense share is counted from the samples (window.dense_share)
+        eval_kwargs["log_samples"] = True
     metrics.reset_stats()
     with temporary_environ(env):
         results = simple_evaluate(
@@ -92,7 +95,13 @@ def evaluate(lm, base, configuration, kv_spec, device, model_args):
             **eval_kwargs,
         )
     storage = metrics.storage_summary()
-    dense_pairs = metrics.dense_pairs_summary()
+    dense_pairs = None
+    if kv_spec.dense_keys is not None and isinstance(results, dict):
+        from engine.kv_compress.window import dense_share
+
+        dense_pairs = dense_share(results.get("samples") or {}, lm, **kv_spec.dense_keys)
+        if not wanted_samples:
+            results.pop("samples", None)
     gate_stats = metrics.pop_stats()
     if storage and isinstance(results, dict):
         results["storage"] = storage

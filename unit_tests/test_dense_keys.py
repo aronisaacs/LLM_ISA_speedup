@@ -56,20 +56,43 @@ class PairRuleTests(unittest.TestCase):
                 torch.testing.assert_close(out[0, i, head], p @ v)
 
     def test_pair_count_matches_the_mask(self):
-        from engine.kv_compress import metrics
-        from engine.kv_compress.window import count_pairs, dense_pairs
+        from engine.kv_compress.window import dense_pairs, sequence_pairs
 
-        for queries, keys, sink, window in ((5, 12, 2, 3), (1, 40, 4, 32), (40, 40, 4, 32), (7, 7, 0, 0), (3, 9, 20, 1)):
-            metrics.reset_stats()
-            count_pairs(queries, keys, sink, window)
-            q = torch.arange(keys - queries, keys).view(-1, 1)
-            k = torch.arange(keys).view(1, -1)
-            causal = k <= q
-            self.assertEqual(metrics.DENSE_PAIRS["total"], int(causal.sum()))
-            self.assertEqual(metrics.DENSE_PAIRS["dense"], int((causal & dense_pairs(q, k, sink, window)).sum()))
-        metrics.reset_stats()
+        for length, sink, window in ((12, 2, 3), (40, 4, 32), (7, 0, 0), (9, 20, 1), (1, 4, 32)):
+            pos = torch.arange(length)
+            causal = pos.view(1, -1) <= pos.view(-1, 1)
+            dense = causal & dense_pairs(pos.view(-1, 1), pos.view(1, -1), sink, window)
+            self.assertEqual(sequence_pairs(length, sink, window), (int(dense.sum()), int(causal.sum())))
 
-    def test_batch_above_one_is_refused(self):
+    def test_dense_share_pools_prompts_and_answers_over_the_samples(self):
+        from engine.kv_compress.window import dense_share, sequence_pairs
+
+        lm = SimpleNamespace(tok_encode=lambda text, add_special_tokens=None: list(text))  # one token per character
+        samples = {"gsm8k": [{"arguments": [("x" * 30, {"until": ["Q:"]})], "resps": [["y" * 20]]}],
+                   "ceval": [{"arguments": [("c" * 50, " A"), ("c" * 50, " B")], "resps": [[(-1.0, False)]] * 2}]}
+        got = dense_share(samples, lm, 4, 32)
+        parts = [sequence_pairs(50, 4, 32), sequence_pairs(52, 4, 32), sequence_pairs(52, 4, 32)]
+        self.assertEqual((got["dense"], got["total"]), tuple(map(sum, zip(*parts))))
+        self.assertAlmostEqual(got["share"], got["dense"] / got["total"])
+
+    def test_a_padded_batch_equals_each_row_alone(self):
+        torch.manual_seed(1)
+        module = SimpleNamespace(num_key_value_groups=2, scaling=0.3)
+        keys, queries, sink, window = 14, 6, 2, 3
+        pads = [0, 3, 5]
+        q = torch.randn(3, 4, queries, 8, dtype=torch.float64)
+        kd, vd, kc, vc = (torch.randn(3, 2, keys, 8, dtype=torch.float64) for _ in range(4))
+        pos = torch.arange(keys)
+        mask = (pos.view(1, 1, 1, -1) >= torch.tensor(pads).view(-1, 1, 1, 1)).expand(3, 1, queries, keys)
+        out = window_attention(module, q, kd, vd, kc, vc, sink, window, mask, pads)
+        for row, pad in enumerate(pads):
+            alone = window_attention(module, q[row:row + 1], *(t[row:row + 1, :, pad:] for t in (kd, vd, kc, vc)),
+                                     sink, window)
+            real = max(0, queries - (keys - pad))  # the row's queries that are padding produce unused output
+            torch.testing.assert_close(out[row, real:], alone[0, real:])
+            self.assertTrue(bool(torch.isfinite(out[row]).all()))
+
+    def test_a_batch_without_padding_is_refused(self):
         module = SimpleNamespace(num_key_value_groups=1, scaling=1.0)
         x = torch.randn(2, 1, 3, 4)
         with self.assertRaises(ValueError):
@@ -128,18 +151,27 @@ class TinyLlamaTests(unittest.TestCase):
         self.assertFalse(torch.allclose(mixed, plain))
         torch.testing.assert_close(mixed[:3], dense[:3])  # the first 3 prompt tokens see only sink/window keys
 
-    def test_a_run_counts_every_position_of_its_sequence(self):
-        from engine.kv_compress import metrics
+    def test_batched_generation_equals_one_prompt_at_a_time(self):
+        prompts = [[5, 9, 3, 7, 1, 8, 2, 6, 4], [11, 4, 9], [3, 3, 8, 1, 12, 7]]
+        kv = windowed(self.kv, 2, 3)
+        self.model.generation_config.pad_token_id = 0
 
-        metrics.reset_stats()
-        logits(self.model, windowed(self.kv, 2, 3), self.ids, steps=3)  # 10 prompt tokens, then 3 decode steps
-        pairs = metrics.dense_pairs_summary()
-        positions = range(13)
-        total = sum(p + 1 for p in positions)
-        dense = sum(min(p + 1, 3) + max(0, min(2, p + 1 - 3)) for p in positions)
-        self.assertEqual((pairs["dense"], pairs["total"]), (2 * dense, 2 * total))  # 2 layers, same share each
-        self.assertAlmostEqual(pairs["share"], dense / total)
-        metrics.reset_stats()
+        def generate(rows):
+            width = max(map(len, rows))
+            ids = torch.tensor([[0] * (width - len(r)) + r for r in rows])
+            mask = torch.tensor([[0] * (width - len(r)) + [1] * len(r) for r in rows])
+            uninstall = install(SimpleNamespace(model=self.model), parse_kv_spec(kv))
+            try:
+                with torch.inference_mode():
+                    out = self.model.generate(input_ids=ids, attention_mask=mask, max_new_tokens=8, do_sample=False,
+                                              use_cache=True)
+            finally:
+                uninstall()
+            return out[:, width:].tolist()
+
+        batched = generate(prompts)
+        alone = [generate([p])[0] for p in prompts]
+        self.assertEqual(batched, alone)
 
     def test_uninstall_restores_the_attention_function(self):
         from transformers.modeling_utils import ALL_ATTENTION_FUNCTIONS

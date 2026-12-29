@@ -25,7 +25,7 @@ Methods (savings are net of the format's metadata, means over the model's KV slo
            81.25 % net; budgets 10/20/30/40/50/55/60/65/70/75/80 %; reference map: every slot at 37 %
            (30.5 % net, as E11's uniform 30 %; kept at 37 so the 25/50/75 singles stay valid). Calibration
            compresses every token; the task runs read the first 4 tokens and each query's 32 newest keys
-           dense (Mustafa's sink + window, ``kv.dense_keys``, engine/kv_compress/window.py; batch size 1).
+           dense (Mustafa's sink + window, ``kv.dense_keys``, engine/kv_compress/window.py; C-Eval at batch size 1).
   spatial  spatial pair compression with query-aware keys, 32-token windows, dense/PR0/PR16/PR32;
            slot savings 10/25/40/47/49 % (net of the 2-bit pair tags); budgets 10/20/30/35/40/45 %,
            and "p50": every pair merged with no residual (PR0) everywhere, the format's limit
@@ -39,8 +39,8 @@ HumanEval with its body-indent prompt.
 Saving: spatial's is nominal, the map's saving as if every token were compressed (the last 0-31 tokens
 kept dense are not subtracted; its measured storage is 95-98 % of nominal on these tasks). Vector's follows
 Mustafa's convention: net = map net x (1 - dense share), the dense share being the part of all causal
-(query, key) pairs that the sink + window reads dense, counted in each task run (``dense_pairs`` in its
-result) and so per model, task and budget; the table shows it per task beside the map's net saving.
+(query, key) pairs that the sink + window reads dense, counted over each task run's prompts and answers
+(``dense_pairs`` in its result) and so per model, task and budget; the table shows it per task beside the map's net saving.
 
 Everything resumes: singles are saved after every chunk of candidates, task rows already in
 results.json are skipped. Outputs: ``compression_topics/kl_greedy/results/<model>/<method>/``.
@@ -142,12 +142,12 @@ METHODS = {
     # Every greedy map changes, so every budget runs again; the 25/50/75 singles are reused.
     "vector": Method((25, 37.5, 50, 62.5, 75, 87.5),
                      (0.10, 0.20, 0.30, 0.40, 0.50, 0.55, 0.60, 0.65, 0.70, 0.75, 0.80), 37,
-                     1, 1),  # batch size 1: the sink + window path needs it (as Mustafa's runs)
+                     BATCH_SIZE, 1),  # C-Eval at 1: the sink needs each row's padding, which log-likelihoods lack
     # Vector with each stored K and V vector rescaled to its original length (2026-11-26, after the
     # scale check: KL 6-22 % lower on the vector maps): same levels and budgets, its own singles and maps.
     "vector_rescale": Method((25, 37.5, 50, 62.5, 75, 87.5),
                              (0.10, 0.20, 0.30, 0.40, 0.50, 0.55, 0.60, 0.65, 0.70, 0.75, 0.80), 37,
-                             1, 1),
+                             BATCH_SIZE, 1),
     # Spatial aligns each row's windows at its first real token from the attention mask, which lm-eval
     # passes to generate (left padding) but not to log-likelihood calls (right padding, no mask): C-Eval
     # runs one question at a time.

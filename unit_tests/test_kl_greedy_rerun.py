@@ -281,7 +281,8 @@ class TaskRunTests(unittest.TestCase):
         run = rerun.tasks_run(SimpleNamespace(timing=None), "llama", "vector")
         compressed = [c for c in run["configurations"] if not c["name"].endswith("_dense")]
         self.assertTrue(compressed and all(c["kv"]["dense_keys"] == {"sink": 4, "window": 32} for c in compressed))
-        self.assertTrue(all(c.get("batch_size", run["batch_size"]) == 1 for c in run["configurations"]))
+        for c in run["configurations"]:
+            self.assertEqual(c.get("batch_size", run["batch_size"]), 1 if c["tasks"] == ["ceval-valid"] else 8)
 
     def test_spatial_maps_have_no_dense_keys(self):
         for selection in self._selections("qwen", "spatial"):
@@ -292,7 +293,7 @@ class TaskRunTests(unittest.TestCase):
         run = rerun.tasks_run(SimpleNamespace(timing=None), "codellama", "vector")
         self.assertEqual({c["tasks"][0] for c in run["configurations"]}, {"humaneval_codellama"})
         self.assertEqual(len(run["configurations"]), 1 + len(rerun.METHODS["vector"].budgets))  # dense, budgets
-        self.assertEqual(run["batch_size"], 1)  # the sink + window path runs one sequence at a time
+        self.assertEqual(run["batch_size"], rerun.BATCH_SIZE)
 
 
 if __name__ == "__main__":

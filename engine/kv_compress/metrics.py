@@ -6,8 +6,6 @@ Byte counts describe simulated storage, not allocated PyTorch memory.
 """
 
 STATS = {}
-# Sink + window (window.py): causal (query, key) pairs read dense, and all of them, summed over the attention calls.
-DENSE_PAIRS = {"dense": 0, "total": 0}
 _OBSERVED = {}
 _SELECTED = set()
 _OVERLAPPING = set()
@@ -15,7 +13,6 @@ _OVERLAPPING = set()
 
 def reset_stats():
     STATS.clear()
-    DENSE_PAIRS.update(dense=0, total=0)
     _OBSERVED.clear()
     _SELECTED.clear()
     _OVERLAPPING.clear()
@@ -25,13 +22,6 @@ def pop_stats():
     snapshot = {key: dict(value) for key, value in STATS.items()}
     reset_stats()
     return snapshot
-
-
-def dense_pairs_summary():
-    """The share of causal (query, key) pairs read dense (Mustafa's dense share, on this run's sequences)."""
-    if not DENSE_PAIRS["total"]:
-        return None
-    return {**DENSE_PAIRS, "share": DENSE_PAIRS["dense"] / DENSE_PAIRS["total"]}
 
 
 def observe(keys, values, layer, spec):

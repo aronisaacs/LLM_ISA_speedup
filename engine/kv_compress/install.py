@@ -45,7 +45,8 @@ def install(lm: Any, spec: KvSpec) -> Callable[[], None]:
     from engine.kv_compress.methods import NEEDS_PADDING
 
     model = getattr(lm, "model", None)
-    if not any(step.method in NEEDS_PADDING for step in spec.pipeline) or model is None:
+    needs_padding = spec.dense_keys is not None or any(step.method in NEEDS_PADDING for step in spec.pipeline)
+    if not needs_padding or model is None:
         return uninstall
     from engine.kv_compress import padding
 
