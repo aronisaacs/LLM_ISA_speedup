@@ -6,10 +6,10 @@
 #   sbatch compression_topics/kl_greedy/scripts/rerun_dgx.sh --timing 4 --models llama   # quick timing check
 #   sbatch compression_topics/kl_greedy/scripts/rerun_dgx.sh --from greedy        # added budgets, on the saved KL scores
 #   sbatch compression_topics/kl_greedy/scripts/rerun_dgx.sh --methods vector --from tasks   # task runs only
-# Resubmitting resumes (saved KL scores and results.json rows are skipped).
+# 4 GPUs at most (shared machine). Resubmitting resumes (saved KL scores and results.json rows are skipped).
 #SBATCH --job-name=kl-greedy
 #SBATCH --partition=prod
-#SBATCH --gres=gpu:4  # at most 4 of the 8 (shared machine)
+#SBATCH --gres=gpu:4
 #SBATCH --cpus-per-task=16
 #SBATCH --mem=300000
 #SBATCH --time=UNLIMITED
