@@ -61,9 +61,11 @@ def record_simulation(
     compression: float | None = None,
     root: Path | None = None,
     *, planned_compression: float | None = None, storage: dict | None = None,
-    compression_target: str = "kv",
+    compression_target: str = "kv", dense_share: float | None = None,
 ) -> dict:
-    """Append this simulation when the index does not already list it."""
+    """Append this simulation when the index does not already list it.
+
+    ``dense_share``: sink + window runs, the share of causal (query, key) pairs read dense."""
     root = root or repo_root()
     with _locked(root):
         existing = find_result(identity, root)
@@ -81,6 +83,8 @@ def record_simulation(
             row["storage"] = storage
             row["compression_target"] = compression_target
             row["measured_compression"] = storage["targets"][compression_target]["compression"]
+        if dense_share is not None:
+            row["dense_share"] = dense_share
         rows = _rows(root)
         rows.append(row)
         _write(root, rows)
@@ -101,6 +105,7 @@ def record_result(path: Path, root: Path | None = None) -> dict | None:
         planned_compression=row.get("planned_compression"),
         storage=row.get("storage"),
         compression_target=row.get("compression_target", "kv"),
+        dense_share=row.get("dense_share"),
         root=root,
     )
 

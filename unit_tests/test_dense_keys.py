@@ -186,3 +186,24 @@ class TinyLlamaTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RecordTests(unittest.TestCase):
+    """The sweep records each run through multi_run._record: the dense share must reach the index row."""
+
+    def test_multi_run_records_the_dense_share(self):
+        import tempfile
+        from pathlib import Path
+
+        from engine.eval_runner.cache import simulation_identity
+        from engine.eval_runner.index import find_result
+        from engine.multi_run import _record
+
+        kv = windowed(vector_compress(prune_pct=50), 4, 32)
+        base = {"model_args": "pretrained=test/window-model", "tasks": ["gsm8k"], "num_fewshot": 0}
+        identity = simulation_identity(base, {}, parse_kv_spec(kv))
+        results = {"results": {"gsm8k": {"exact_match,none": 0.5}},
+                   "dense_pairs": {"sink": 4, "window": 32, "dense": 30, "total": 120, "share": 0.25}}
+        with tempfile.TemporaryDirectory() as tmp:
+            _record(results, identity, Path(tmp))
+            self.assertEqual(find_result(identity, Path(tmp))["dense_share"], 0.25)

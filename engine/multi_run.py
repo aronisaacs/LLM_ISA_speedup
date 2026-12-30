@@ -253,6 +253,7 @@ def _record(results: dict, identity: dict, root: Path | None = None) -> None:
         planned_compression=compression,
         storage=short.get("storage"),
         compression_target=compression_target,
+        dense_share=(short.get("dense_pairs") or {}).get("share"),
         root=root,
     )
 
