@@ -284,6 +284,22 @@ class TaskRunTests(unittest.TestCase):
         for c in run["configurations"]:
             self.assertEqual(c.get("batch_size", run["batch_size"]), 1 if c["tasks"] == ["ceval-valid"] else 8)
 
+    def test_vector_nowindow_runs_vectors_maps_with_every_token_compressed(self):
+        from engine.eval_runner.cache import simulation_identity
+
+        self._selections("llama", "vector")
+        args = SimpleNamespace(timing=None)
+        windowed = rerun.tasks_run(args, "llama", "vector")["configurations"]
+        plain = rerun.tasks_run(args, "llama", "vector_nowindow")
+        self.assertEqual(len(plain["configurations"]), len(windowed))
+        for a, b in zip(windowed, plain["configurations"]):
+            self.assertEqual(a["kv"]["pipeline"], b["kv"]["pipeline"])  # same map
+            self.assertNotIn("dense_keys", b["kv"])
+            self.assertEqual(b.get("batch_size", plain["batch_size"]), 8)
+            if a["name"].endswith("_dense"):  # dense runs once for both
+                same = lambda c: simulation_identity({}, c, parse_kv_spec(c["kv"]))  # noqa: E731
+                self.assertEqual(same(a), same(b))
+
     def test_spatial_maps_have_no_dense_keys(self):
         for selection in self._selections("qwen", "spatial"):
             self.assertEqual(selection["kv"], selection["calibration_kv"])

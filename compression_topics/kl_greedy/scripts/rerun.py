@@ -26,6 +26,8 @@ Methods (savings are net of the format's metadata, means over the model's KV slo
            (30.5 % net, as E11's uniform 30 %; kept at 37 so the 25/50/75 singles stay valid). Calibration
            compresses every token; the task runs read the first 4 tokens and each query's 32 newest keys
            dense (Mustafa's sink + window, ``kv.dense_keys``, engine/kv_compress/window.py; C-Eval at batch size 1).
+  vector_nowindow  vector's maps with every token compressed in the task runs too (no sink + window, as gem5's
+           vector kernel); C-Eval at batch size 8.
   spatial  spatial pair compression with query-aware keys, 32-token windows, dense/PR0/PR16/PR32;
            slot savings 10/25/40/47/49 % (net of the 2-bit pair tags); budgets 10/20/30/35/40/45 %,
            and "p50": every pair merged with no residual (PR0) everywhere, the format's limit
@@ -143,6 +145,11 @@ METHODS = {
     "vector": Method((25, 37.5, 50, 62.5, 75, 87.5),
                      (0.10, 0.20, 0.30, 0.40, 0.50, 0.55, 0.60, 0.65, 0.70, 0.75, 0.80), 37,
                      BATCH_SIZE, 1),  # C-Eval at 1: the sink needs each row's padding, which log-likelihoods lack
+    # Vector without the sink + window (2026-12-30): vector's maps, every token compressed in the task runs too
+    # (as gem5's vector kernel). Its folder holds only tasks_run.json and table.txt.
+    "vector_nowindow": Method((25, 37.5, 50, 62.5, 75, 87.5),
+                              (0.10, 0.20, 0.30, 0.40, 0.50, 0.55, 0.60, 0.65, 0.70, 0.75, 0.80), 37,
+                              BATCH_SIZE, BATCH_SIZE),
     # Spatial aligns each row's windows at its first real token from the attention mask, which lm-eval
     # passes to generate (left padding) but not to log-likelihood calls (right padding, no mask): C-Eval
     # runs one question at a time.
@@ -187,6 +194,17 @@ def saving(method: str, model: Model, slot: Slot, level: int) -> float:
     dense = dense_bits(OFFICIAL_WINDOW, model.head_dim)
     # A level past the all-PR0 saving (50) stores every pair as PR0: the block is then what PR0 uses.
     return min(1 - block_bits(model.head_dim, level / 100, OFFICIAL_WINDOW) / dense, max_saving(model.head_dim))
+
+
+# Methods that run another method's maps: (maps from, the selection key whose kv they run).
+SHARED_MAPS = {"vector_nowindow": ("vector", "calibration_kv")}
+
+
+def selections_for(args, name: str, method: str) -> list[dict]:
+    """The method's budget maps. A SHARED_MAPS method takes its source's maps and runs their other kv."""
+    source, key = SHARED_MAPS.get(method, (method, "kv"))
+    selections = json.loads((out_dir(args, name, source) / "selections.json").read_text())
+    return [{**s, "kv": s[key]} for s in selections]
 
 
 def slots(model: Model) -> list[Slot]:
@@ -402,7 +420,7 @@ def tasks_run(args, name: str, method: str) -> dict:
 
     model, spec = MODELS[name], METHODS[method]
     out = out_dir(args, name, method)
-    selections = json.loads((out / "selections.json").read_text())
+    selections = selections_for(args, name, method)
     results_dir = str(out.relative_to(ROOT) / "tasks")
     run = budget_run(selections, tasks=model.tasks, results_dir=results_dir)
     run.update(model="hf", model_args=model.model_args, batch_size=spec.batch_size)
@@ -443,7 +461,7 @@ def chains(args, pairs) -> dict[tuple[str, str, str], list[Item]]:
     found: dict[tuple[str, str, str], list[Item]] = {}
     for name, method in pairs:
         run = tasks_run(args, name, method)
-        selections = json.loads((out_dir(args, name, method) / "selections.json").read_text())
+        selections = selections_for(args, name, method)
         allocator = {s["tag"]: s["calibration"]["allocator"] for s in selections}
         order = ["dense"] + list(allocator)
         base = {key: value for key, value in run.items() if key != "configurations"}
@@ -603,8 +621,8 @@ def table(args, name: str, method: str) -> None:
         return
     run = json.loads(path.read_text())
     base = {key: value for key, value in run.items() if key != "configurations"}
-    tags = ["dense"] + [s["tag"] for s in json.loads((out / "selections.json").read_text())]
-    net = {s["tag"]: s["compression"] for s in json.loads((out / "selections.json").read_text())}
+    tags = ["dense"] + [s["tag"] for s in selections_for(args, name, method)]
+    net = {s["tag"]: s["compression"] for s in selections_for(args, name, method)}
     net["dense"] = 0.0
     names = [t["name_task"] for t in MODELS[name].tasks]
     cells, shares = {}, {}
@@ -682,6 +700,8 @@ def main() -> None:
                 calibrate(name, MODELS[name])
                 continue
             for method in args.methods:
+                if stage in ("singles", "greedy") and method in SHARED_MAPS:
+                    continue  # runs SHARED_MAPS[method]'s maps
                 print(f"=== {stage} {name}/{method} ===", flush=True)
                 {"singles": singles, "greedy": greedy, "table": table}[stage](args, name, method)
 
