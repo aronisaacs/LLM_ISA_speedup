@@ -25,6 +25,9 @@ Methods (savings are net of the format's metadata, means over the model's KV slo
            81.25 % net; budgets 10/20/30/40/50/55/60/65/70/75/80 %; reference map: every slot at 37 %
            (30.5 % net, as E11's uniform 30 %; kept at 37 so the 25/50/75 singles stay valid). Every token
            is compressed, in calibration and in the task runs (no window, as gem5's vector kernel; since 2026-12-31).
+  vector_rescale  vector with each stored K and V vector's kept values times ||x|| / ||x_kept||, so it keeps its
+           original length (``rescale="length"``, folded into the stored values: same format and saving, read
+           path unchanged); its own singles and maps. Run only when named.
   vector_window  vector's maps with the task runs reading the first 4 tokens and each query's 32 newest keys
            dense (checksparse_sparsify's sink + window, ``kv.dense_keys``, engine/kv_compress/window.py; C-Eval at batch size 1).
   spatial  spatial pair compression with query-aware keys, 32-token windows, dense/PR0/PR16/PR32;
@@ -145,6 +148,11 @@ METHODS = {
     "vector": Method((25, 37.5, 50, 62.5, 75, 87.5),
                      (0.10, 0.20, 0.30, 0.40, 0.50, 0.55, 0.60, 0.65, 0.70, 0.75, 0.80), 37,
                      BATCH_SIZE, BATCH_SIZE),
+    # Vector with K and V rescaled to their original length on write (2026-12-31; the 2026-11-26 scale check:
+    # KL 6-22 % lower on vector's maps): vector's levels and budgets, its own singles and maps.
+    "vector_rescale": Method((25, 37.5, 50, 62.5, 75, 87.5),
+                             (0.10, 0.20, 0.30, 0.40, 0.50, 0.55, 0.60, 0.65, 0.70, 0.75, 0.80), 37,
+                             BATCH_SIZE, BATCH_SIZE),
     # Vector with checksparse_sparsify's sink + window in the task runs (2026-12-29; vector itself has none since 2026-12-31):
     # vector's maps, so its folder holds only tasks_run.json and table.txt.
     "vector_window": Method((25, 37.5, 50, 62.5, 75, 87.5),
@@ -163,6 +171,8 @@ def template(method: str, model: Model, *, tasks: bool = False) -> dict:
 
     ``tasks``: the task runs' variant (vector_window reads the sink and window dense there: ``VECTOR_DENSE_KEYS``).
     """
+    if method == "vector_rescale":
+        return method_template(vector_compress(prune_pct=25, rescale="length"))
     if method in ("vector", "vector_window"):
         kv = method_template(vector_compress(prune_pct=25))
         return {**kv, "dense_keys": dict(VECTOR_DENSE_KEYS)} if tasks and method == "vector_window" else kv
@@ -188,7 +198,7 @@ def saving(method: str, model: Model, slot: Slot, level: int) -> float:
     """Fraction of the slot's dense bits saved at ``level``, net of the format's metadata."""
     if level <= 0:
         return 0.0
-    if method in ("vector", "vector_window"):
+    if method in ("vector", "vector_rescale", "vector_window"):
         return net_saving("vector_compress", slot.target, level, model.head_dim)
     from compression_topics.spatial.algorithms.windows import block_bits
 
@@ -199,7 +209,7 @@ def saving(method: str, model: Model, slot: Slot, level: int) -> float:
     return min(1 - block_bits(model.head_dim, level / 100, OFFICIAL_WINDOW) / dense, max_saving(model.head_dim))
 
 
-OPT_IN = ("vector_window",)  # vector has no window by default (2026-12-31); the window version runs only when named
+OPT_IN = ("vector_rescale", "vector_window")  # run only when named (vector has no window by default, 2026-12-31)
 
 # Methods that run another method's maps (method: maps from).
 SHARED_MAPS = {"vector_window": "vector"}

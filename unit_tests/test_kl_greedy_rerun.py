@@ -284,6 +284,16 @@ class TaskRunTests(unittest.TestCase):
         self.assertEqual(rerun.parser().parse_args([]).methods, ["vector", "spatial"])
         self.assertEqual(rerun.parser().parse_args(["--methods", "vector_window"]).methods, ["vector_window"])
 
+    def test_vector_rescale_rescales_every_step_and_runs_only_when_named(self):
+        llama = rerun.MODELS["llama"]
+        kv = kv_for_assignment(rerun.template("vector_rescale", llama), {Slot(0, "k"): 25, Slot(3, "v"): 87.5})
+        self.assertEqual([(s["prune_pct"], s["rescale"]) for s in kv["pipeline"]], [(25, "length"), (87.5, "length")])
+        parse_kv_spec(kv)
+        self.assertNotIn("rescale", rerun.template("vector", llama)["pipeline"][0])
+        self.assertEqual(rerun.saving("vector_rescale", llama, Slot(0, "k"), 50),
+                         rerun.saving("vector", llama, Slot(0, "k"), 50))
+        self.assertNotIn("vector_rescale", rerun.parser().parse_args([]).methods)
+
     def test_vector_window_runs_vectors_maps_with_the_sink_and_window_dense(self):
         from engine.eval_runner.cache import simulation_identity
 
