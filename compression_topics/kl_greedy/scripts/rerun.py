@@ -24,9 +24,9 @@ Methods (savings are net of the format's metadata, means over the model's KV slo
            (eighths; 37.5/62.5/87.5 added 2026-11-23), net of the one-bit-per-value mask: 18.75 to
            81.25 % net; budgets 10/20/30/40/50/55/60/65/70/75/80 %; reference map: every slot at 37 %
            (30.5 % net, as E11's uniform 30 %; kept at 37 so the 25/50/75 singles stay valid). Every token
-           is compressed, in calibration and in the task runs (no window, as gem5's vector kernel; Aron, 2026-12-31).
+           is compressed, in calibration and in the task runs (no window, as gem5's vector kernel; since 2026-12-31).
   vector_window  vector's maps with the task runs reading the first 4 tokens and each query's 32 newest keys
-           dense (Mustafa's sink + window, ``kv.dense_keys``, engine/kv_compress/window.py; C-Eval at batch size 1).
+           dense (checksparse_sparsify's sink + window, ``kv.dense_keys``, engine/kv_compress/window.py; C-Eval at batch size 1).
   spatial  spatial pair compression with query-aware keys, 32-token windows, dense/PR0/PR16/PR32;
            slot savings 10/25/40/47/49 % (net of the 2-bit pair tags); budgets 10/20/30/35/40/45 %,
            and "p50": every pair merged with no residual (PR0) everywhere, the format's limit
@@ -39,7 +39,7 @@ HumanEval with its body-indent prompt.
 
 Saving: spatial's is nominal, the map's saving as if every token were compressed (the last 0-31 tokens
 kept dense are not subtracted; its measured storage is 95-98 % of nominal on these tasks). Vector's is the map's
-(every token compressed). vector_window's follows Mustafa's convention: net = map net x (1 - dense share), the
+(every token compressed). vector_window's follows checksparse_sparsify's convention: net = map net x (1 - dense share), the
 dense share being the part of all causal
 (query, key) pairs that the sink + window reads dense, counted over each task run's prompts and answers
 (``dense_pairs`` in its result) and so per model, task and budget; the table shows it per task beside the map's net saving.
@@ -82,7 +82,7 @@ from engine.layer_select.apply import kv_for_assignment, method_template  # noqa
 from engine.layer_select.slots import Slot  # noqa: E402
 
 STAGES = ("calibrate", "singles", "greedy", "tasks", "table")
-VECTOR_DENSE_KEYS = {"sink": 4, "window": 32}  # vector_window: read dense in the task runs only (Mustafa's)
+VECTOR_DENSE_KEYS = {"sink": 4, "window": 32}  # vector_window: read dense in the task runs only (checksparse_sparsify's)
 OUT = Path("compression_topics/kl_greedy/results")  # relative to ROOT, so run files work anywhere
 CALIBRATION = Path("catalog/calibration")
 TASK_ORDER = ("gsm8k", "humaneval_instruct", "humaneval", "ceval")  # slowest first
@@ -145,7 +145,7 @@ METHODS = {
     "vector": Method((25, 37.5, 50, 62.5, 75, 87.5),
                      (0.10, 0.20, 0.30, 0.40, 0.50, 0.55, 0.60, 0.65, 0.70, 0.75, 0.80), 37,
                      BATCH_SIZE, BATCH_SIZE),
-    # Vector with Mustafa's sink + window in the task runs (2026-12-29; vector itself has none since 2026-12-31):
+    # Vector with checksparse_sparsify's sink + window in the task runs (2026-12-29; vector itself has none since 2026-12-31):
     # vector's maps, so its folder holds only tasks_run.json and table.txt.
     "vector_window": Method((25, 37.5, 50, 62.5, 75, 87.5),
                             (0.10, 0.20, 0.30, 0.40, 0.50, 0.55, 0.60, 0.65, 0.70, 0.75, 0.80), 37,

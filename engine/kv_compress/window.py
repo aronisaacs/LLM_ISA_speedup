@@ -2,13 +2,13 @@
 
 ``kv.dense_keys = {"sink": S, "window": W}``: the cache stays dense, and attention reads each (query, key) pair
 dense when the key is one of the first S tokens or one of the query's W newest keys (the query's own included),
-compressed everywhere else. Every query has its own window, the prompt's too. This is Mustafa's sink + window
-(StreamingLLM's, Xiao et al., ICLR 2024), as in his ``kvcompress/window.py``: ``dense_pairs`` and
-``window_attention`` are his code.
+compressed everywhere else. Every query has its own window, the prompt's too. This is checksparse_sparsify's sink + window
+(StreamingLLM's, Xiao et al., ICLR 2024), as in its ``kvcompress/window.py``: ``dense_pairs`` and
+``window_attention`` are that code.
 
 How it is wired: ``Cache.update`` stores the new K/V as they are and marks the layer (``cache.py``); the attention
 function transformers looks up for the model (``ALL_ATTENTION_FUNCTIONS``) is wrapped, and for a marked layer it
-compresses that layer's whole cache with the pipeline and attends with both copies. As in Mustafa's code,
+compresses that layer's whole cache with the pipeline and attends with both copies. As in checksparse_sparsify,
 compression applies only when there is a KV cache. A batch above one (our extension) needs left padding with an
 attention mask, as lm-eval's generation has (``padding.py``); its log-likelihood calls run at batch size 1.
 """
@@ -50,7 +50,7 @@ def window_attention(module, query, key_dense, value_dense, key_compressed, valu
                      attention_mask=None, pads=None):
     """Causal attention; the queries are the last positions of the cache. Returns [batch, queries, heads, d].
 
-    Batch size 1 is Mustafa's code. A batch (our extension) needs the model's ``attention_mask`` and each row's left
+    Batch size 1 is checksparse_sparsify's code. A batch (our extension) needs the model's ``attention_mask`` and each row's left
     padding ``pads``: the window depends only on query - key, which padding leaves unchanged; the sink counts from
     each row's first real token; padded keys are masked by the model's mask, as in its own attention.
     """
@@ -124,7 +124,7 @@ def sequence_pairs(length: int, sink: int, window: int) -> tuple[int, int]:
 
 
 def dense_share(samples: dict, lm, sink: int, window: int) -> dict | None:
-    """Mustafa's dense share, on this run's sequences: the part of all causal (query, key) pairs that the sink +
+    """checksparse_sparsify's dense share, on this run's sequences: the part of all causal (query, key) pairs that the sink +
     window reads dense, pooled over every sequence. A sequence is a request's prompt and its answer (generation) or
     continuation (log-likelihood), as lm-eval logs them (``samples`` of ``simple_evaluate``), tokenized as lm-eval
     does. Counted from the samples, not in the attention, so it does not depend on the batch: a batch keeps
