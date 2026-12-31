@@ -199,6 +199,8 @@ def saving(method: str, model: Model, slot: Slot, level: int) -> float:
     return min(1 - block_bits(model.head_dim, level / 100, OFFICIAL_WINDOW) / dense, max_saving(model.head_dim))
 
 
+OPT_IN = ("vector_window",)  # vector has no window by default (2026-12-31); the window version runs only when named
+
 # Methods that run another method's maps (method: maps from).
 SHARED_MAPS = {"vector_window": "vector"}
 
@@ -668,7 +670,8 @@ def _write_atomic(path: Path, text: str) -> None:
 def parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--models", nargs="+", choices=tuple(MODELS), default=list(MODELS))
-    p.add_argument("--methods", nargs="+", choices=tuple(METHODS), default=list(METHODS))
+    p.add_argument("--methods", nargs="+", choices=tuple(METHODS), default=[m for m in METHODS if m not in OPT_IN],
+                   help="default: every method but %s (run only when named)" % ", ".join(OPT_IN))
     p.add_argument("--from", dest="start", choices=STAGES, default=STAGES[0])
     p.add_argument("--through", choices=STAGES, default=STAGES[-1])
     p.add_argument("--chunk", type=int, default=24, help="candidates scored between saves")

@@ -280,6 +280,10 @@ class TaskRunTests(unittest.TestCase):
         for c in run["configurations"]:
             self.assertEqual(c.get("batch_size", run["batch_size"]), 8)
 
+    def test_vector_window_runs_only_when_named(self):
+        self.assertEqual(rerun.parser().parse_args([]).methods, ["vector", "spatial"])
+        self.assertEqual(rerun.parser().parse_args(["--methods", "vector_window"]).methods, ["vector_window"])
+
     def test_vector_window_runs_vectors_maps_with_the_sink_and_window_dense(self):
         from engine.eval_runner.cache import simulation_identity
 
