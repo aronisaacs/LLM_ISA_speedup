@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Builds the PyTorch side of the milestone 2 deliverable (internal: not part of the zip).
+"""Builds the PyTorch side of the milestone deliverables (internal: not part of the zip).
 
     python deliverable/package.py <out folder> --checksparse-sparsify <path to Mustafa's package>
 

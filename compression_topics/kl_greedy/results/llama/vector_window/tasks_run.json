@@ -4,11 +4,11 @@
   "model_args": "pretrained=meta-llama/Llama-3.1-8B-Instruct,dtype=bfloat16",
   "configurations": [
     {
-      "name": "llama_vector_nowindow_gsm8k_dense",
+      "name": "llama_vector_window_gsm8k_dense",
       "kv": {
         "pipeline": []
       },
-      "output_path": "compression_topics/kl_greedy/results/llama/vector_nowindow/tasks/gsm8k_20pct_dense.json",
+      "output_path": "compression_topics/kl_greedy/results/llama/vector_window/tasks/gsm8k_20pct_dense.json",
       "metadata": {
         "kv_budget": 0.0,
         "kv_compression": 0.0
@@ -23,7 +23,7 @@
       "apply_chat_template": true
     },
     {
-      "name": "llama_vector_nowindow_gsm8k_p10",
+      "name": "llama_vector_window_gsm8k_p10",
       "kv": {
         "pipeline": [
           {
@@ -64,9 +64,13 @@
             ],
             "prune_pct": 62.5
           }
-        ]
+        ],
+        "dense_keys": {
+          "sink": 4,
+          "window": 32
+        }
       },
-      "output_path": "compression_topics/kl_greedy/results/llama/vector_nowindow/tasks/gsm8k_20pct_p10.json",
+      "output_path": "compression_topics/kl_greedy/results/llama/vector_window/tasks/gsm8k_20pct_p10.json",
       "metadata": {
         "kv_budget": 0.1,
         "kv_compression": 0.1015625
@@ -81,7 +85,7 @@
       "apply_chat_template": true
     },
     {
-      "name": "llama_vector_nowindow_gsm8k_p20",
+      "name": "llama_vector_window_gsm8k_p20",
       "kv": {
         "pipeline": [
           {
@@ -147,9 +151,13 @@
             ],
             "prune_pct": 62.5
           }
-        ]
+        ],
+        "dense_keys": {
+          "sink": 4,
+          "window": 32
+        }
       },
-      "output_path": "compression_topics/kl_greedy/results/llama/vector_nowindow/tasks/gsm8k_20pct_p20.json",
+      "output_path": "compression_topics/kl_greedy/results/llama/vector_window/tasks/gsm8k_20pct_p20.json",
       "metadata": {
         "kv_budget": 0.2,
         "kv_compression": 0.2001953125
@@ -164,7 +172,7 @@
       "apply_chat_template": true
     },
     {
-      "name": "llama_vector_nowindow_gsm8k_p30",
+      "name": "llama_vector_window_gsm8k_p30",
       "kv": {
         "pipeline": [
           {
@@ -249,9 +257,13 @@
             ],
             "prune_pct": 62.5
           }
-        ]
+        ],
+        "dense_keys": {
+          "sink": 4,
+          "window": 32
+        }
       },
-      "output_path": "compression_topics/kl_greedy/results/llama/vector_nowindow/tasks/gsm8k_20pct_p30.json",
+      "output_path": "compression_topics/kl_greedy/results/llama/vector_window/tasks/gsm8k_20pct_p30.json",
       "metadata": {
         "kv_budget": 0.3,
         "kv_compression": 0.30078125
@@ -266,7 +278,7 @@
       "apply_chat_template": true
     },
     {
-      "name": "llama_vector_nowindow_gsm8k_p40",
+      "name": "llama_vector_window_gsm8k_p40",
       "kv": {
         "pipeline": [
           {
@@ -368,9 +380,13 @@
             ],
             "prune_pct": 75
           }
-        ]
+        ],
+        "dense_keys": {
+          "sink": 4,
+          "window": 32
+        }
       },
-      "output_path": "compression_topics/kl_greedy/results/llama/vector_nowindow/tasks/gsm8k_20pct_p40.json",
+      "output_path": "compression_topics/kl_greedy/results/llama/vector_window/tasks/gsm8k_20pct_p40.json",
       "metadata": {
         "kv_budget": 0.4,
         "kv_compression": 0.400390625
@@ -385,7 +401,7 @@
       "apply_chat_template": true
     },
     {
-      "name": "llama_vector_nowindow_gsm8k_p50",
+      "name": "llama_vector_window_gsm8k_p50",
       "kv": {
         "pipeline": [
           {
@@ -495,9 +511,13 @@
             ],
             "prune_pct": 87.5
           }
-        ]
+        ],
+        "dense_keys": {
+          "sink": 4,
+          "window": 32
+        }
       },
-      "output_path": "compression_topics/kl_greedy/results/llama/vector_nowindow/tasks/gsm8k_20pct_p50.json",
+      "output_path": "compression_topics/kl_greedy/results/llama/vector_window/tasks/gsm8k_20pct_p50.json",
       "metadata": {
         "kv_budget": 0.5,
         "kv_compression": 0.5009765625
@@ -512,7 +532,7 @@
       "apply_chat_template": true
     },
     {
-      "name": "llama_vector_nowindow_gsm8k_p55",
+      "name": "llama_vector_window_gsm8k_p55",
       "kv": {
         "pipeline": [
           {
@@ -624,9 +644,13 @@
             ],
             "prune_pct": 87.5
           }
-        ]
+        ],
+        "dense_keys": {
+          "sink": 4,
+          "window": 32
+        }
       },
-      "output_path": "compression_topics/kl_greedy/results/llama/vector_nowindow/tasks/gsm8k_20pct_p55.json",
+      "output_path": "compression_topics/kl_greedy/results/llama/vector_window/tasks/gsm8k_20pct_p55.json",
       "metadata": {
         "kv_budget": 0.55,
         "kv_compression": 0.55078125
@@ -641,7 +665,7 @@
       "apply_chat_template": true
     },
     {
-      "name": "llama_vector_nowindow_gsm8k_p60",
+      "name": "llama_vector_window_gsm8k_p60",
       "kv": {
         "pipeline": [
           {
@@ -746,9 +770,13 @@
             ],
             "prune_pct": 87.5
           }
-        ]
+        ],
+        "dense_keys": {
+          "sink": 4,
+          "window": 32
+        }
       },
-      "output_path": "compression_topics/kl_greedy/results/llama/vector_nowindow/tasks/gsm8k_20pct_p60.json",
+      "output_path": "compression_topics/kl_greedy/results/llama/vector_window/tasks/gsm8k_20pct_p60.json",
       "metadata": {
         "kv_budget": 0.6,
         "kv_compression": 0.6015625
@@ -763,7 +791,7 @@
       "apply_chat_template": true
     },
     {
-      "name": "llama_vector_nowindow_gsm8k_p65",
+      "name": "llama_vector_window_gsm8k_p65",
       "kv": {
         "pipeline": [
           {
@@ -868,9 +896,13 @@
             ],
             "prune_pct": 87.5
           }
-        ]
+        ],
+        "dense_keys": {
+          "sink": 4,
+          "window": 32
+        }
       },
-      "output_path": "compression_topics/kl_greedy/results/llama/vector_nowindow/tasks/gsm8k_20pct_p65.json",
+      "output_path": "compression_topics/kl_greedy/results/llama/vector_window/tasks/gsm8k_20pct_p65.json",
       "metadata": {
         "kv_budget": 0.65,
         "kv_compression": 0.650390625
@@ -885,7 +917,7 @@
       "apply_chat_template": true
     },
     {
-      "name": "llama_vector_nowindow_gsm8k_p70",
+      "name": "llama_vector_window_gsm8k_p70",
       "kv": {
         "pipeline": [
           {
@@ -989,9 +1021,13 @@
             ],
             "prune_pct": 87.5
           }
-        ]
+        ],
+        "dense_keys": {
+          "sink": 4,
+          "window": 32
+        }
       },
-      "output_path": "compression_topics/kl_greedy/results/llama/vector_nowindow/tasks/gsm8k_20pct_p70.json",
+      "output_path": "compression_topics/kl_greedy/results/llama/vector_window/tasks/gsm8k_20pct_p70.json",
       "metadata": {
         "kv_budget": 0.7,
         "kv_compression": 0.701171875
@@ -1006,7 +1042,7 @@
       "apply_chat_template": true
     },
     {
-      "name": "llama_vector_nowindow_gsm8k_p75",
+      "name": "llama_vector_window_gsm8k_p75",
       "kv": {
         "pipeline": [
           {
@@ -1103,9 +1139,13 @@
             ],
             "prune_pct": 87.5
           }
-        ]
+        ],
+        "dense_keys": {
+          "sink": 4,
+          "window": 32
+        }
       },
-      "output_path": "compression_topics/kl_greedy/results/llama/vector_nowindow/tasks/gsm8k_20pct_p75.json",
+      "output_path": "compression_topics/kl_greedy/results/llama/vector_window/tasks/gsm8k_20pct_p75.json",
       "metadata": {
         "kv_budget": 0.75,
         "kv_compression": 0.75
@@ -1120,7 +1160,7 @@
       "apply_chat_template": true
     },
     {
-      "name": "llama_vector_nowindow_gsm8k_p80",
+      "name": "llama_vector_window_gsm8k_p80",
       "kv": {
         "pipeline": [
           {
@@ -1209,9 +1249,13 @@
             ],
             "prune_pct": 87.5
           }
-        ]
+        ],
+        "dense_keys": {
+          "sink": 4,
+          "window": 32
+        }
       },
-      "output_path": "compression_topics/kl_greedy/results/llama/vector_nowindow/tasks/gsm8k_20pct_p80.json",
+      "output_path": "compression_topics/kl_greedy/results/llama/vector_window/tasks/gsm8k_20pct_p80.json",
       "metadata": {
         "kv_budget": 0.8,
         "kv_compression": 0.80078125
@@ -1226,11 +1270,11 @@
       "apply_chat_template": true
     },
     {
-      "name": "llama_vector_nowindow_humaneval_instruct_dense",
+      "name": "llama_vector_window_humaneval_instruct_dense",
       "kv": {
         "pipeline": []
       },
-      "output_path": "compression_topics/kl_greedy/results/llama/vector_nowindow/tasks/humaneval_instruct_dense.json",
+      "output_path": "compression_topics/kl_greedy/results/llama/vector_window/tasks/humaneval_instruct_dense.json",
       "metadata": {
         "kv_budget": 0.0,
         "kv_compression": 0.0
@@ -1246,7 +1290,7 @@
       "apply_chat_template": true
     },
     {
-      "name": "llama_vector_nowindow_humaneval_instruct_p10",
+      "name": "llama_vector_window_humaneval_instruct_p10",
       "kv": {
         "pipeline": [
           {
@@ -1287,9 +1331,13 @@
             ],
             "prune_pct": 62.5
           }
-        ]
+        ],
+        "dense_keys": {
+          "sink": 4,
+          "window": 32
+        }
       },
-      "output_path": "compression_topics/kl_greedy/results/llama/vector_nowindow/tasks/humaneval_instruct_p10.json",
+      "output_path": "compression_topics/kl_greedy/results/llama/vector_window/tasks/humaneval_instruct_p10.json",
       "metadata": {
         "kv_budget": 0.1,
         "kv_compression": 0.1015625
@@ -1305,7 +1353,7 @@
       "apply_chat_template": true
     },
     {
-      "name": "llama_vector_nowindow_humaneval_instruct_p20",
+      "name": "llama_vector_window_humaneval_instruct_p20",
       "kv": {
         "pipeline": [
           {
@@ -1371,9 +1419,13 @@
             ],
             "prune_pct": 62.5
           }
-        ]
+        ],
+        "dense_keys": {
+          "sink": 4,
+          "window": 32
+        }
       },
-      "output_path": "compression_topics/kl_greedy/results/llama/vector_nowindow/tasks/humaneval_instruct_p20.json",
+      "output_path": "compression_topics/kl_greedy/results/llama/vector_window/tasks/humaneval_instruct_p20.json",
       "metadata": {
         "kv_budget": 0.2,
         "kv_compression": 0.2001953125
@@ -1389,7 +1441,7 @@
       "apply_chat_template": true
     },
     {
-      "name": "llama_vector_nowindow_humaneval_instruct_p30",
+      "name": "llama_vector_window_humaneval_instruct_p30",
       "kv": {
         "pipeline": [
           {
@@ -1474,9 +1526,13 @@
             ],
             "prune_pct": 62.5
           }
-        ]
+        ],
+        "dense_keys": {
+          "sink": 4,
+          "window": 32
+        }
       },
-      "output_path": "compression_topics/kl_greedy/results/llama/vector_nowindow/tasks/humaneval_instruct_p30.json",
+      "output_path": "compression_topics/kl_greedy/results/llama/vector_window/tasks/humaneval_instruct_p30.json",
       "metadata": {
         "kv_budget": 0.3,
         "kv_compression": 0.30078125
@@ -1492,7 +1548,7 @@
       "apply_chat_template": true
     },
     {
-      "name": "llama_vector_nowindow_humaneval_instruct_p40",
+      "name": "llama_vector_window_humaneval_instruct_p40",
       "kv": {
         "pipeline": [
           {
@@ -1594,9 +1650,13 @@
             ],
             "prune_pct": 75
           }
-        ]
+        ],
+        "dense_keys": {
+          "sink": 4,
+          "window": 32
+        }
       },
-      "output_path": "compression_topics/kl_greedy/results/llama/vector_nowindow/tasks/humaneval_instruct_p40.json",
+      "output_path": "compression_topics/kl_greedy/results/llama/vector_window/tasks/humaneval_instruct_p40.json",
       "metadata": {
         "kv_budget": 0.4,
         "kv_compression": 0.400390625
@@ -1612,7 +1672,7 @@
       "apply_chat_template": true
     },
     {
-      "name": "llama_vector_nowindow_humaneval_instruct_p50",
+      "name": "llama_vector_window_humaneval_instruct_p50",
       "kv": {
         "pipeline": [
           {
@@ -1722,9 +1782,13 @@
             ],
             "prune_pct": 87.5
           }
-        ]
+        ],
+        "dense_keys": {
+          "sink": 4,
+          "window": 32
+        }
       },
-      "output_path": "compression_topics/kl_greedy/results/llama/vector_nowindow/tasks/humaneval_instruct_p50.json",
+      "output_path": "compression_topics/kl_greedy/results/llama/vector_window/tasks/humaneval_instruct_p50.json",
       "metadata": {
         "kv_budget": 0.5,
         "kv_compression": 0.5009765625
@@ -1740,7 +1804,7 @@
       "apply_chat_template": true
     },
     {
-      "name": "llama_vector_nowindow_humaneval_instruct_p55",
+      "name": "llama_vector_window_humaneval_instruct_p55",
       "kv": {
         "pipeline": [
           {
@@ -1852,9 +1916,13 @@
             ],
             "prune_pct": 87.5
           }
-        ]
+        ],
+        "dense_keys": {
+          "sink": 4,
+          "window": 32
+        }
       },
-      "output_path": "compression_topics/kl_greedy/results/llama/vector_nowindow/tasks/humaneval_instruct_p55.json",
+      "output_path": "compression_topics/kl_greedy/results/llama/vector_window/tasks/humaneval_instruct_p55.json",
       "metadata": {
         "kv_budget": 0.55,
         "kv_compression": 0.55078125
@@ -1870,7 +1938,7 @@
       "apply_chat_template": true
     },
     {
-      "name": "llama_vector_nowindow_humaneval_instruct_p60",
+      "name": "llama_vector_window_humaneval_instruct_p60",
       "kv": {
         "pipeline": [
           {
@@ -1975,9 +2043,13 @@
             ],
             "prune_pct": 87.5
           }
-        ]
+        ],
+        "dense_keys": {
+          "sink": 4,
+          "window": 32
+        }
       },
-      "output_path": "compression_topics/kl_greedy/results/llama/vector_nowindow/tasks/humaneval_instruct_p60.json",
+      "output_path": "compression_topics/kl_greedy/results/llama/vector_window/tasks/humaneval_instruct_p60.json",
       "metadata": {
         "kv_budget": 0.6,
         "kv_compression": 0.6015625
@@ -1993,7 +2065,7 @@
       "apply_chat_template": true
     },
     {
-      "name": "llama_vector_nowindow_humaneval_instruct_p65",
+      "name": "llama_vector_window_humaneval_instruct_p65",
       "kv": {
         "pipeline": [
           {
@@ -2098,9 +2170,13 @@
             ],
             "prune_pct": 87.5
           }
-        ]
+        ],
+        "dense_keys": {
+          "sink": 4,
+          "window": 32
+        }
       },
-      "output_path": "compression_topics/kl_greedy/results/llama/vector_nowindow/tasks/humaneval_instruct_p65.json",
+      "output_path": "compression_topics/kl_greedy/results/llama/vector_window/tasks/humaneval_instruct_p65.json",
       "metadata": {
         "kv_budget": 0.65,
         "kv_compression": 0.650390625
@@ -2116,7 +2192,7 @@
       "apply_chat_template": true
     },
     {
-      "name": "llama_vector_nowindow_humaneval_instruct_p70",
+      "name": "llama_vector_window_humaneval_instruct_p70",
       "kv": {
         "pipeline": [
           {
@@ -2220,9 +2296,13 @@
             ],
             "prune_pct": 87.5
           }
-        ]
+        ],
+        "dense_keys": {
+          "sink": 4,
+          "window": 32
+        }
       },
-      "output_path": "compression_topics/kl_greedy/results/llama/vector_nowindow/tasks/humaneval_instruct_p70.json",
+      "output_path": "compression_topics/kl_greedy/results/llama/vector_window/tasks/humaneval_instruct_p70.json",
       "metadata": {
         "kv_budget": 0.7,
         "kv_compression": 0.701171875
@@ -2238,7 +2318,7 @@
       "apply_chat_template": true
     },
     {
-      "name": "llama_vector_nowindow_humaneval_instruct_p75",
+      "name": "llama_vector_window_humaneval_instruct_p75",
       "kv": {
         "pipeline": [
           {
@@ -2335,9 +2415,13 @@
             ],
             "prune_pct": 87.5
           }
-        ]
+        ],
+        "dense_keys": {
+          "sink": 4,
+          "window": 32
+        }
       },
-      "output_path": "compression_topics/kl_greedy/results/llama/vector_nowindow/tasks/humaneval_instruct_p75.json",
+      "output_path": "compression_topics/kl_greedy/results/llama/vector_window/tasks/humaneval_instruct_p75.json",
       "metadata": {
         "kv_budget": 0.75,
         "kv_compression": 0.75
@@ -2353,7 +2437,7 @@
       "apply_chat_template": true
     },
     {
-      "name": "llama_vector_nowindow_humaneval_instruct_p80",
+      "name": "llama_vector_window_humaneval_instruct_p80",
       "kv": {
         "pipeline": [
           {
@@ -2442,9 +2526,13 @@
             ],
             "prune_pct": 87.5
           }
-        ]
+        ],
+        "dense_keys": {
+          "sink": 4,
+          "window": 32
+        }
       },
-      "output_path": "compression_topics/kl_greedy/results/llama/vector_nowindow/tasks/humaneval_instruct_p80.json",
+      "output_path": "compression_topics/kl_greedy/results/llama/vector_window/tasks/humaneval_instruct_p80.json",
       "metadata": {
         "kv_budget": 0.8,
         "kv_compression": 0.80078125
@@ -2460,11 +2548,11 @@
       "apply_chat_template": true
     },
     {
-      "name": "llama_vector_nowindow_ceval_dense",
+      "name": "llama_vector_window_ceval_dense",
       "kv": {
         "pipeline": []
       },
-      "output_path": "compression_topics/kl_greedy/results/llama/vector_nowindow/tasks/ceval_dense.json",
+      "output_path": "compression_topics/kl_greedy/results/llama/vector_window/tasks/ceval_dense.json",
       "metadata": {
         "kv_budget": 0.0,
         "kv_compression": 0.0
@@ -2473,10 +2561,11 @@
         "ceval-valid"
       ],
       "num_fewshot": 5,
-      "apply_chat_template": true
+      "apply_chat_template": true,
+      "batch_size": 1
     },
     {
-      "name": "llama_vector_nowindow_ceval_p10",
+      "name": "llama_vector_window_ceval_p10",
       "kv": {
         "pipeline": [
           {
@@ -2517,9 +2606,13 @@
             ],
             "prune_pct": 62.5
           }
-        ]
+        ],
+        "dense_keys": {
+          "sink": 4,
+          "window": 32
+        }
       },
-      "output_path": "compression_topics/kl_greedy/results/llama/vector_nowindow/tasks/ceval_p10.json",
+      "output_path": "compression_topics/kl_greedy/results/llama/vector_window/tasks/ceval_p10.json",
       "metadata": {
         "kv_budget": 0.1,
         "kv_compression": 0.1015625
@@ -2528,10 +2621,11 @@
         "ceval-valid"
       ],
       "num_fewshot": 5,
-      "apply_chat_template": true
+      "apply_chat_template": true,
+      "batch_size": 1
     },
     {
-      "name": "llama_vector_nowindow_ceval_p20",
+      "name": "llama_vector_window_ceval_p20",
       "kv": {
         "pipeline": [
           {
@@ -2597,9 +2691,13 @@
             ],
             "prune_pct": 62.5
           }
-        ]
+        ],
+        "dense_keys": {
+          "sink": 4,
+          "window": 32
+        }
       },
-      "output_path": "compression_topics/kl_greedy/results/llama/vector_nowindow/tasks/ceval_p20.json",
+      "output_path": "compression_topics/kl_greedy/results/llama/vector_window/tasks/ceval_p20.json",
       "metadata": {
         "kv_budget": 0.2,
         "kv_compression": 0.2001953125
@@ -2608,10 +2706,11 @@
         "ceval-valid"
       ],
       "num_fewshot": 5,
-      "apply_chat_template": true
+      "apply_chat_template": true,
+      "batch_size": 1
     },
     {
-      "name": "llama_vector_nowindow_ceval_p30",
+      "name": "llama_vector_window_ceval_p30",
       "kv": {
         "pipeline": [
           {
@@ -2696,9 +2795,13 @@
             ],
             "prune_pct": 62.5
           }
-        ]
+        ],
+        "dense_keys": {
+          "sink": 4,
+          "window": 32
+        }
       },
-      "output_path": "compression_topics/kl_greedy/results/llama/vector_nowindow/tasks/ceval_p30.json",
+      "output_path": "compression_topics/kl_greedy/results/llama/vector_window/tasks/ceval_p30.json",
       "metadata": {
         "kv_budget": 0.3,
         "kv_compression": 0.30078125
@@ -2707,10 +2810,11 @@
         "ceval-valid"
       ],
       "num_fewshot": 5,
-      "apply_chat_template": true
+      "apply_chat_template": true,
+      "batch_size": 1
     },
     {
-      "name": "llama_vector_nowindow_ceval_p40",
+      "name": "llama_vector_window_ceval_p40",
       "kv": {
         "pipeline": [
           {
@@ -2812,9 +2916,13 @@
             ],
             "prune_pct": 75
           }
-        ]
+        ],
+        "dense_keys": {
+          "sink": 4,
+          "window": 32
+        }
       },
-      "output_path": "compression_topics/kl_greedy/results/llama/vector_nowindow/tasks/ceval_p40.json",
+      "output_path": "compression_topics/kl_greedy/results/llama/vector_window/tasks/ceval_p40.json",
       "metadata": {
         "kv_budget": 0.4,
         "kv_compression": 0.400390625
@@ -2823,10 +2931,11 @@
         "ceval-valid"
       ],
       "num_fewshot": 5,
-      "apply_chat_template": true
+      "apply_chat_template": true,
+      "batch_size": 1
     },
     {
-      "name": "llama_vector_nowindow_ceval_p50",
+      "name": "llama_vector_window_ceval_p50",
       "kv": {
         "pipeline": [
           {
@@ -2936,9 +3045,13 @@
             ],
             "prune_pct": 87.5
           }
-        ]
+        ],
+        "dense_keys": {
+          "sink": 4,
+          "window": 32
+        }
       },
-      "output_path": "compression_topics/kl_greedy/results/llama/vector_nowindow/tasks/ceval_p50.json",
+      "output_path": "compression_topics/kl_greedy/results/llama/vector_window/tasks/ceval_p50.json",
       "metadata": {
         "kv_budget": 0.5,
         "kv_compression": 0.5009765625
@@ -2947,10 +3060,11 @@
         "ceval-valid"
       ],
       "num_fewshot": 5,
-      "apply_chat_template": true
+      "apply_chat_template": true,
+      "batch_size": 1
     },
     {
-      "name": "llama_vector_nowindow_ceval_p55",
+      "name": "llama_vector_window_ceval_p55",
       "kv": {
         "pipeline": [
           {
@@ -3062,9 +3176,13 @@
             ],
             "prune_pct": 87.5
           }
-        ]
+        ],
+        "dense_keys": {
+          "sink": 4,
+          "window": 32
+        }
       },
-      "output_path": "compression_topics/kl_greedy/results/llama/vector_nowindow/tasks/ceval_p55.json",
+      "output_path": "compression_topics/kl_greedy/results/llama/vector_window/tasks/ceval_p55.json",
       "metadata": {
         "kv_budget": 0.55,
         "kv_compression": 0.55078125
@@ -3073,10 +3191,11 @@
         "ceval-valid"
       ],
       "num_fewshot": 5,
-      "apply_chat_template": true
+      "apply_chat_template": true,
+      "batch_size": 1
     },
     {
-      "name": "llama_vector_nowindow_ceval_p60",
+      "name": "llama_vector_window_ceval_p60",
       "kv": {
         "pipeline": [
           {
@@ -3181,9 +3300,13 @@
             ],
             "prune_pct": 87.5
           }
-        ]
+        ],
+        "dense_keys": {
+          "sink": 4,
+          "window": 32
+        }
       },
-      "output_path": "compression_topics/kl_greedy/results/llama/vector_nowindow/tasks/ceval_p60.json",
+      "output_path": "compression_topics/kl_greedy/results/llama/vector_window/tasks/ceval_p60.json",
       "metadata": {
         "kv_budget": 0.6,
         "kv_compression": 0.6015625
@@ -3192,10 +3315,11 @@
         "ceval-valid"
       ],
       "num_fewshot": 5,
-      "apply_chat_template": true
+      "apply_chat_template": true,
+      "batch_size": 1
     },
     {
-      "name": "llama_vector_nowindow_ceval_p65",
+      "name": "llama_vector_window_ceval_p65",
       "kv": {
         "pipeline": [
           {
@@ -3300,9 +3424,13 @@
             ],
             "prune_pct": 87.5
           }
-        ]
+        ],
+        "dense_keys": {
+          "sink": 4,
+          "window": 32
+        }
       },
-      "output_path": "compression_topics/kl_greedy/results/llama/vector_nowindow/tasks/ceval_p65.json",
+      "output_path": "compression_topics/kl_greedy/results/llama/vector_window/tasks/ceval_p65.json",
       "metadata": {
         "kv_budget": 0.65,
         "kv_compression": 0.650390625
@@ -3311,10 +3439,11 @@
         "ceval-valid"
       ],
       "num_fewshot": 5,
-      "apply_chat_template": true
+      "apply_chat_template": true,
+      "batch_size": 1
     },
     {
-      "name": "llama_vector_nowindow_ceval_p70",
+      "name": "llama_vector_window_ceval_p70",
       "kv": {
         "pipeline": [
           {
@@ -3418,9 +3547,13 @@
             ],
             "prune_pct": 87.5
           }
-        ]
+        ],
+        "dense_keys": {
+          "sink": 4,
+          "window": 32
+        }
       },
-      "output_path": "compression_topics/kl_greedy/results/llama/vector_nowindow/tasks/ceval_p70.json",
+      "output_path": "compression_topics/kl_greedy/results/llama/vector_window/tasks/ceval_p70.json",
       "metadata": {
         "kv_budget": 0.7,
         "kv_compression": 0.701171875
@@ -3429,10 +3562,11 @@
         "ceval-valid"
       ],
       "num_fewshot": 5,
-      "apply_chat_template": true
+      "apply_chat_template": true,
+      "batch_size": 1
     },
     {
-      "name": "llama_vector_nowindow_ceval_p75",
+      "name": "llama_vector_window_ceval_p75",
       "kv": {
         "pipeline": [
           {
@@ -3529,9 +3663,13 @@
             ],
             "prune_pct": 87.5
           }
-        ]
+        ],
+        "dense_keys": {
+          "sink": 4,
+          "window": 32
+        }
       },
-      "output_path": "compression_topics/kl_greedy/results/llama/vector_nowindow/tasks/ceval_p75.json",
+      "output_path": "compression_topics/kl_greedy/results/llama/vector_window/tasks/ceval_p75.json",
       "metadata": {
         "kv_budget": 0.75,
         "kv_compression": 0.75
@@ -3540,10 +3678,11 @@
         "ceval-valid"
       ],
       "num_fewshot": 5,
-      "apply_chat_template": true
+      "apply_chat_template": true,
+      "batch_size": 1
     },
     {
-      "name": "llama_vector_nowindow_ceval_p80",
+      "name": "llama_vector_window_ceval_p80",
       "kv": {
         "pipeline": [
           {
@@ -3632,9 +3771,13 @@
             ],
             "prune_pct": 87.5
           }
-        ]
+        ],
+        "dense_keys": {
+          "sink": 4,
+          "window": 32
+        }
       },
-      "output_path": "compression_topics/kl_greedy/results/llama/vector_nowindow/tasks/ceval_p80.json",
+      "output_path": "compression_topics/kl_greedy/results/llama/vector_window/tasks/ceval_p80.json",
       "metadata": {
         "kv_budget": 0.8,
         "kv_compression": 0.80078125
@@ -3643,7 +3786,8 @@
         "ceval-valid"
       ],
       "num_fewshot": 5,
-      "apply_chat_template": true
+      "apply_chat_template": true,
+      "batch_size": 1
     }
   ]
 }

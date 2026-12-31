@@ -23,11 +23,10 @@ Methods (savings are net of the format's metadata, means over the model's KV slo
   vector   per-scalar bitmask sparsification (``vector_compress``) at 25/37.5/50/62.5/75/87.5 % of each vector
            (eighths; 37.5/62.5/87.5 added 2026-11-23), net of the one-bit-per-value mask: 18.75 to
            81.25 % net; budgets 10/20/30/40/50/55/60/65/70/75/80 %; reference map: every slot at 37 %
-           (30.5 % net, as E11's uniform 30 %; kept at 37 so the 25/50/75 singles stay valid). Calibration
-           compresses every token; the task runs read the first 4 tokens and each query's 32 newest keys
+           (30.5 % net, as E11's uniform 30 %; kept at 37 so the 25/50/75 singles stay valid). Every token
+           is compressed, in calibration and in the task runs (no window, as gem5's vector kernel; Aron, 2026-12-31).
+  vector_window  vector's maps with the task runs reading the first 4 tokens and each query's 32 newest keys
            dense (Mustafa's sink + window, ``kv.dense_keys``, engine/kv_compress/window.py; C-Eval at batch size 1).
-  vector_nowindow  vector's maps with every token compressed in the task runs too (no sink + window, as gem5's
-           vector kernel); C-Eval at batch size 8.
   spatial  spatial pair compression with query-aware keys, 32-token windows, dense/PR0/PR16/PR32;
            slot savings 10/25/40/47/49 % (net of the 2-bit pair tags); budgets 10/20/30/35/40/45 %,
            and "p50": every pair merged with no residual (PR0) everywhere, the format's limit
@@ -39,8 +38,9 @@ layers have a KV cache) on C-Eval 5-shot, GSM8K and HumanEval-instruct; CodeLlam
 HumanEval with its body-indent prompt.
 
 Saving: spatial's is nominal, the map's saving as if every token were compressed (the last 0-31 tokens
-kept dense are not subtracted; its measured storage is 95-98 % of nominal on these tasks). Vector's follows
-Mustafa's convention: net = map net x (1 - dense share), the dense share being the part of all causal
+kept dense are not subtracted; its measured storage is 95-98 % of nominal on these tasks). Vector's is the map's
+(every token compressed). vector_window's follows Mustafa's convention: net = map net x (1 - dense share), the
+dense share being the part of all causal
 (query, key) pairs that the sink + window reads dense, counted over each task run's prompts and answers
 (``dense_pairs`` in its result) and so per model, task and budget; the table shows it per task beside the map's net saving.
 
@@ -82,7 +82,7 @@ from engine.layer_select.apply import kv_for_assignment, method_template  # noqa
 from engine.layer_select.slots import Slot  # noqa: E402
 
 STAGES = ("calibrate", "singles", "greedy", "tasks", "table")
-VECTOR_DENSE_KEYS = {"sink": 4, "window": 32}  # read dense in the task runs only, not in calibration (Mustafa's)
+VECTOR_DENSE_KEYS = {"sink": 4, "window": 32}  # vector_window: read dense in the task runs only (Mustafa's)
 OUT = Path("compression_topics/kl_greedy/results")  # relative to ROOT, so run files work anywhere
 CALIBRATION = Path("catalog/calibration")
 TASK_ORDER = ("gsm8k", "humaneval_instruct", "humaneval", "ceval")  # slowest first
@@ -144,12 +144,12 @@ METHODS = {
     # Every greedy map changes, so every budget runs again; the 25/50/75 singles are reused.
     "vector": Method((25, 37.5, 50, 62.5, 75, 87.5),
                      (0.10, 0.20, 0.30, 0.40, 0.50, 0.55, 0.60, 0.65, 0.70, 0.75, 0.80), 37,
-                     BATCH_SIZE, 1),  # C-Eval at 1: the sink needs each row's padding, which log-likelihoods lack
-    # Vector without the sink + window (2026-12-30): vector's maps, every token compressed in the task runs too
-    # (as gem5's vector kernel). Its folder holds only tasks_run.json and table.txt.
-    "vector_nowindow": Method((25, 37.5, 50, 62.5, 75, 87.5),
-                              (0.10, 0.20, 0.30, 0.40, 0.50, 0.55, 0.60, 0.65, 0.70, 0.75, 0.80), 37,
-                              BATCH_SIZE, BATCH_SIZE),
+                     BATCH_SIZE, BATCH_SIZE),
+    # Vector with Mustafa's sink + window in the task runs (2026-12-29; vector itself has none since 2026-12-31):
+    # vector's maps, so its folder holds only tasks_run.json and table.txt.
+    "vector_window": Method((25, 37.5, 50, 62.5, 75, 87.5),
+                            (0.10, 0.20, 0.30, 0.40, 0.50, 0.55, 0.60, 0.65, 0.70, 0.75, 0.80), 37,
+                            BATCH_SIZE, 1),  # C-Eval at 1: the sink needs each row's padding, which log-likelihoods lack
     # Spatial aligns each row's windows at its first real token from the attention mask, which lm-eval
     # passes to generate (left padding) but not to log-likelihood calls (right padding, no mask): C-Eval
     # runs one question at a time.
@@ -161,11 +161,11 @@ METHODS = {
 def template(method: str, model: Model, *, tasks: bool = False) -> dict:
     """The method's kv with empty layer lists; the level is set per slot.
 
-    ``tasks``: the task runs' variant (vector reads the sink and window dense there: ``VECTOR_DENSE_KEYS``).
+    ``tasks``: the task runs' variant (vector_window reads the sink and window dense there: ``VECTOR_DENSE_KEYS``).
     """
-    if method == "vector":
+    if method in ("vector", "vector_window"):
         kv = method_template(vector_compress(prune_pct=25))
-        return {**kv, "dense_keys": dict(VECTOR_DENSE_KEYS)} if tasks else kv
+        return {**kv, "dense_keys": dict(VECTOR_DENSE_KEYS)} if tasks and method == "vector_window" else kv
     from compression_topics.spatial.algorithms.methods import SpatialConfig
 
     digest = hashlib.sha256((ROOT / model.query_weights).read_bytes()).hexdigest()
@@ -174,9 +174,12 @@ def template(method: str, model: Model, *, tasks: bool = False) -> dict:
 
 
 def task_kv(method: str, model: Model, assignment: dict) -> dict:
-    """What the task runs evaluate for ``assignment``: the map, plus the template's kv-level keys (vector's
+    """What the task runs evaluate for ``assignment``: the map, plus the template's kv-level keys (vector_window's
     ``dense_keys``) when anything is compressed."""
-    kv = kv_for_assignment(template(method, model, tasks=True), assignment)
+    return with_task_keys(method, model, kv_for_assignment(template(method, model, tasks=True), assignment))
+
+
+def with_task_keys(method: str, model: Model, kv: dict) -> dict:
     extra = {k: v for k, v in template(method, model, tasks=True).items() if k != "pipeline"}
     return {**kv, **extra} if kv.get("pipeline") else kv
 
@@ -185,7 +188,7 @@ def saving(method: str, model: Model, slot: Slot, level: int) -> float:
     """Fraction of the slot's dense bits saved at ``level``, net of the format's metadata."""
     if level <= 0:
         return 0.0
-    if method == "vector":
+    if method in ("vector", "vector_window"):
         return net_saving("vector_compress", slot.target, level, model.head_dim)
     from compression_topics.spatial.algorithms.windows import block_bits
 
@@ -196,15 +199,17 @@ def saving(method: str, model: Model, slot: Slot, level: int) -> float:
     return min(1 - block_bits(model.head_dim, level / 100, OFFICIAL_WINDOW) / dense, max_saving(model.head_dim))
 
 
-# Methods that run another method's maps: (maps from, the selection key whose kv they run).
-SHARED_MAPS = {"vector_nowindow": ("vector", "calibration_kv")}
+# Methods that run another method's maps (method: maps from).
+SHARED_MAPS = {"vector_window": "vector"}
 
 
 def selections_for(args, name: str, method: str) -> list[dict]:
-    """The method's budget maps. A SHARED_MAPS method takes its source's maps and runs their other kv."""
-    source, key = SHARED_MAPS.get(method, (method, "kv"))
+    """The method's budget maps. A SHARED_MAPS method takes its source's maps with its own task keys."""
+    source = SHARED_MAPS.get(method, method)
     selections = json.loads((out_dir(args, name, source) / "selections.json").read_text())
-    return [{**s, "kv": s[key]} for s in selections]
+    if source == method:
+        return selections
+    return [{**s, "kv": with_task_keys(method, MODELS[name], s["calibration_kv"])} for s in selections]
 
 
 def slots(model: Model) -> list[Slot]:

@@ -54,8 +54,8 @@ The two folders were developed separately and are shipped as they produced their
 
 | | `vector_spatial_quant/` | `checksparse_sparsify/` |
 |---|---|---|
-| Uncompressed tokens | vector: the first 4 tokens and each query's 32 most recent keys are read uncompressed, also inside the prompt (as `checksparse_sparsify/`'s `--window`); spatial: the newest incomplete 32-token window, with the prompt's earlier tokens read compressed. | with `--window` results: the first 4 tokens and each query's 32 most recent keys are read uncompressed, also inside the prompt |
-| Reported saving | nominal: the map's saving as if every token were compressed (net of the format's metadata) | net: after the mask and the tokens read uncompressed |
+| Uncompressed tokens | vector: none, every token is compressed; spatial: the newest incomplete 32-token window, with the prompt's earlier tokens read compressed. | with `--window` results: the first 4 tokens and each query's 32 most recent keys are read uncompressed, also inside the prompt |
+| Reported saving | the map's saving, net of the format's metadata: exact for vector; for spatial nominal, as if every token were compressed | net: after the mask and the tokens read uncompressed |
 
 ## Where things are
 

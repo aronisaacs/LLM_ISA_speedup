@@ -270,35 +270,33 @@ class TaskRunTests(unittest.TestCase):
         self.assertEqual(configs[0]["name"], "qwen_spatial_gsm8k_dense")
         self.assertEqual(configs[-1]["tasks"], ["ceval-valid"])
 
-    def test_vector_tasks_read_the_sink_and_window_dense_but_calibration_does_not(self):
+    def test_vector_compresses_every_token_in_calibration_and_tasks(self):
         selections = self._selections("llama", "vector")
         for selection in selections:
-            self.assertEqual(selection["kv"]["dense_keys"], {"sink": 4, "window": 32})
-            self.assertNotIn("dense_keys", selection["calibration_kv"])
-            self.assertEqual(selection["kv"]["pipeline"], selection["calibration_kv"]["pipeline"])
+            self.assertEqual(selection["kv"], selection["calibration_kv"])
             parse_kv_spec(selection["kv"])
-        self.assertNotIn("dense_keys", rerun.template("vector", rerun.MODELS["llama"]))
         run = rerun.tasks_run(SimpleNamespace(timing=None), "llama", "vector")
-        compressed = [c for c in run["configurations"] if not c["name"].endswith("_dense")]
-        self.assertTrue(compressed and all(c["kv"]["dense_keys"] == {"sink": 4, "window": 32} for c in compressed))
+        self.assertTrue(all("dense_keys" not in c["kv"] for c in run["configurations"]))
         for c in run["configurations"]:
-            self.assertEqual(c.get("batch_size", run["batch_size"]), 1 if c["tasks"] == ["ceval-valid"] else 8)
+            self.assertEqual(c.get("batch_size", run["batch_size"]), 8)
 
-    def test_vector_nowindow_runs_vectors_maps_with_every_token_compressed(self):
+    def test_vector_window_runs_vectors_maps_with_the_sink_and_window_dense(self):
         from engine.eval_runner.cache import simulation_identity
 
         self._selections("llama", "vector")
         args = SimpleNamespace(timing=None)
-        windowed = rerun.tasks_run(args, "llama", "vector")["configurations"]
-        plain = rerun.tasks_run(args, "llama", "vector_nowindow")
-        self.assertEqual(len(plain["configurations"]), len(windowed))
-        for a, b in zip(windowed, plain["configurations"]):
+        plain = rerun.tasks_run(args, "llama", "vector")["configurations"]
+        windowed = rerun.tasks_run(args, "llama", "vector_window")
+        self.assertEqual(len(windowed["configurations"]), len(plain))
+        self.assertNotIn("dense_keys", rerun.template("vector_window", rerun.MODELS["llama"]))  # calibration
+        for a, b in zip(plain, windowed["configurations"]):
             self.assertEqual(a["kv"]["pipeline"], b["kv"]["pipeline"])  # same map
-            self.assertNotIn("dense_keys", b["kv"])
-            self.assertEqual(b.get("batch_size", plain["batch_size"]), 8)
+            self.assertEqual(b.get("batch_size", windowed["batch_size"]), 1 if b["tasks"] == ["ceval-valid"] else 8)
             if a["name"].endswith("_dense"):  # dense runs once for both
                 same = lambda c: simulation_identity({}, c, parse_kv_spec(c["kv"]))  # noqa: E731
                 self.assertEqual(same(a), same(b))
+            else:
+                self.assertEqual(b["kv"]["dense_keys"], {"sink": 4, "window": 32})
 
     def test_spatial_maps_have_no_dense_keys(self):
         for selection in self._selections("qwen", "spatial"):

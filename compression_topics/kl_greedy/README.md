@@ -24,17 +24,15 @@ changes were within noise (Llama, one slot at 25 %: 8.81-8.84 around dense 8.83)
 | method | per-scalar bitmask sparsification (`vector_compress`) | pairs, query-aware keys, dense/PR0/PR16/PR32 |
 | levels per slot | 25 / 50 / 75 % of values | 10 / 25 / 40 / 47 / 49 % saving |
 | net of | 1-bit-per-value mask | 2-bit pair tags |
-| window | tasks: the first **4 tokens** and each query's **32 newest keys** read dense (`kv.dense_keys`, Mustafa's sink + window); calibration: none | **32 tokens** (calibration and tasks) |
+| window | none: every token compressed, in calibration and tasks, as in gem5 (`vector_window`: the same maps with Mustafa's sink 4 + each query's 32 newest keys read dense in the tasks, `kv.dense_keys`) | **32 tokens** (calibration and tasks) |
 | budgets (net) | 10 / 20 / 30 / 40 / 50 / 55 / 60 / 65 %, and p75: every slot at 75 % (68.75 % net, the highest reachable) | 10 / 20 / 30 / 35 / 40 / 45 %, and p50: every pair merged, no residual (49.2 % true) |
 | reference map | every slot 37 % (30.5 % net) | every slot 30 % |
-| task batch size | 8 for GSM8K and HumanEval, 1 for C-Eval | 8 for GSM8K and HumanEval, 1 for C-Eval |
+| task batch size | 8 (`vector_window`: 1 for C-Eval) | 8 for GSM8K and HumanEval, 1 for C-Eval |
 
-**Savings are nominal** (every token compressed). The tokens a window keeps exact are not
-subtracted, so the true saving is a few points lower. Spatial's measured storage is 95-98 % of
-nominal on these tasks (Llama p40: 38.5 % GSM8K, 38.1 % HumanEval, 39.2 % C-Eval). Vector is not
-measured; by token count (~400-1100 tokens per sequence, 32 exact) it is about 92-96 % of nominal.
-Footnote for plots: "true savings are within a few points below the plotted values (32-token
-exact window)."
+**Savings:** vector's are exact (every token compressed). Spatial's are nominal: the open window it
+keeps dense is not subtracted; its measured storage is 95-98 % of nominal on these tasks (Llama p40:
+38.5 % GSM8K, 38.1 % HumanEval, 39.2 % C-Eval). `vector_window` follows Mustafa's convention:
+net = map net x (1 - dense share), the share of causal (query, key) pairs read dense (10-22 % here).
 
 Qwen3.5 has a KV cache only in its 8 full-attention layers (3, 7, ..., 31): 16 slots, and budgets
 are shares of that cache. Spatial query weights are each model's official calibration

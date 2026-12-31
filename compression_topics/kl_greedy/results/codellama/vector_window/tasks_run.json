@@ -4,11 +4,11 @@
   "model_args": "pretrained=codellama/CodeLlama-7b-hf,dtype=bfloat16",
   "configurations": [
     {
-      "name": "codellama_vector_nowindow_humaneval_dense",
+      "name": "codellama_vector_window_humaneval_dense",
       "kv": {
         "pipeline": []
       },
-      "output_path": "compression_topics/kl_greedy/results/codellama/vector_nowindow/tasks/humaneval_dense.json",
+      "output_path": "compression_topics/kl_greedy/results/codellama/vector_window/tasks/humaneval_dense.json",
       "metadata": {
         "kv_budget": 0.0,
         "kv_compression": 0.0
@@ -23,7 +23,7 @@
       "confirm_run_unsafe_code": true
     },
     {
-      "name": "codellama_vector_nowindow_humaneval_p10",
+      "name": "codellama_vector_window_humaneval_p10",
       "kv": {
         "pipeline": [
           {
@@ -57,9 +57,13 @@
             ],
             "prune_pct": 50
           }
-        ]
+        ],
+        "dense_keys": {
+          "sink": 4,
+          "window": 32
+        }
       },
-      "output_path": "compression_topics/kl_greedy/results/codellama/vector_nowindow/tasks/humaneval_p10.json",
+      "output_path": "compression_topics/kl_greedy/results/codellama/vector_window/tasks/humaneval_p10.json",
       "metadata": {
         "kv_budget": 0.1,
         "kv_compression": 0.1015625
@@ -74,7 +78,7 @@
       "confirm_run_unsafe_code": true
     },
     {
-      "name": "codellama_vector_nowindow_humaneval_p20",
+      "name": "codellama_vector_window_humaneval_p20",
       "kv": {
         "pipeline": [
           {
@@ -132,9 +136,13 @@
             ],
             "prune_pct": 62.5
           }
-        ]
+        ],
+        "dense_keys": {
+          "sink": 4,
+          "window": 32
+        }
       },
-      "output_path": "compression_topics/kl_greedy/results/codellama/vector_nowindow/tasks/humaneval_p20.json",
+      "output_path": "compression_topics/kl_greedy/results/codellama/vector_window/tasks/humaneval_p20.json",
       "metadata": {
         "kv_budget": 0.2,
         "kv_compression": 0.201171875
@@ -149,7 +157,7 @@
       "confirm_run_unsafe_code": true
     },
     {
-      "name": "codellama_vector_nowindow_humaneval_p30",
+      "name": "codellama_vector_window_humaneval_p30",
       "kv": {
         "pipeline": [
           {
@@ -223,9 +231,13 @@
             ],
             "prune_pct": 62.5
           }
-        ]
+        ],
+        "dense_keys": {
+          "sink": 4,
+          "window": 32
+        }
       },
-      "output_path": "compression_topics/kl_greedy/results/codellama/vector_nowindow/tasks/humaneval_p30.json",
+      "output_path": "compression_topics/kl_greedy/results/codellama/vector_window/tasks/humaneval_p30.json",
       "metadata": {
         "kv_budget": 0.3,
         "kv_compression": 0.30078125
@@ -240,7 +252,7 @@
       "confirm_run_unsafe_code": true
     },
     {
-      "name": "codellama_vector_nowindow_humaneval_p40",
+      "name": "codellama_vector_window_humaneval_p40",
       "kv": {
         "pipeline": [
           {
@@ -328,9 +340,13 @@
             ],
             "prune_pct": 62.5
           }
-        ]
+        ],
+        "dense_keys": {
+          "sink": 4,
+          "window": 32
+        }
       },
-      "output_path": "compression_topics/kl_greedy/results/codellama/vector_nowindow/tasks/humaneval_p40.json",
+      "output_path": "compression_topics/kl_greedy/results/codellama/vector_window/tasks/humaneval_p40.json",
       "metadata": {
         "kv_budget": 0.4,
         "kv_compression": 0.400390625
@@ -345,7 +361,7 @@
       "confirm_run_unsafe_code": true
     },
     {
-      "name": "codellama_vector_nowindow_humaneval_p50",
+      "name": "codellama_vector_window_humaneval_p50",
       "kv": {
         "pipeline": [
           {
@@ -449,9 +465,13 @@
             ],
             "prune_pct": 75
           }
-        ]
+        ],
+        "dense_keys": {
+          "sink": 4,
+          "window": 32
+        }
       },
-      "output_path": "compression_topics/kl_greedy/results/codellama/vector_nowindow/tasks/humaneval_p50.json",
+      "output_path": "compression_topics/kl_greedy/results/codellama/vector_window/tasks/humaneval_p50.json",
       "metadata": {
         "kv_budget": 0.5,
         "kv_compression": 0.5
@@ -466,7 +486,7 @@
       "confirm_run_unsafe_code": true
     },
     {
-      "name": "codellama_vector_nowindow_humaneval_p55",
+      "name": "codellama_vector_window_humaneval_p55",
       "kv": {
         "pipeline": [
           {
@@ -570,9 +590,13 @@
             ],
             "prune_pct": 75
           }
-        ]
+        ],
+        "dense_keys": {
+          "sink": 4,
+          "window": 32
+        }
       },
-      "output_path": "compression_topics/kl_greedy/results/codellama/vector_nowindow/tasks/humaneval_p55.json",
+      "output_path": "compression_topics/kl_greedy/results/codellama/vector_window/tasks/humaneval_p55.json",
       "metadata": {
         "kv_budget": 0.55,
         "kv_compression": 0.55078125
@@ -587,7 +611,7 @@
       "confirm_run_unsafe_code": true
     },
     {
-      "name": "codellama_vector_nowindow_humaneval_p60",
+      "name": "codellama_vector_window_humaneval_p60",
       "kv": {
         "pipeline": [
           {
@@ -698,9 +722,13 @@
             ],
             "prune_pct": 87.5
           }
-        ]
+        ],
+        "dense_keys": {
+          "sink": 4,
+          "window": 32
+        }
       },
-      "output_path": "compression_topics/kl_greedy/results/codellama/vector_nowindow/tasks/humaneval_p60.json",
+      "output_path": "compression_topics/kl_greedy/results/codellama/vector_window/tasks/humaneval_p60.json",
       "metadata": {
         "kv_budget": 0.6,
         "kv_compression": 0.6015625
@@ -715,7 +743,7 @@
       "confirm_run_unsafe_code": true
     },
     {
-      "name": "codellama_vector_nowindow_humaneval_p65",
+      "name": "codellama_vector_window_humaneval_p65",
       "kv": {
         "pipeline": [
           {
@@ -826,9 +854,13 @@
             ],
             "prune_pct": 87.5
           }
-        ]
+        ],
+        "dense_keys": {
+          "sink": 4,
+          "window": 32
+        }
       },
-      "output_path": "compression_topics/kl_greedy/results/codellama/vector_nowindow/tasks/humaneval_p65.json",
+      "output_path": "compression_topics/kl_greedy/results/codellama/vector_window/tasks/humaneval_p65.json",
       "metadata": {
         "kv_budget": 0.65,
         "kv_compression": 0.650390625
@@ -843,7 +875,7 @@
       "confirm_run_unsafe_code": true
     },
     {
-      "name": "codellama_vector_nowindow_humaneval_p70",
+      "name": "codellama_vector_window_humaneval_p70",
       "kv": {
         "pipeline": [
           {
@@ -947,9 +979,13 @@
             ],
             "prune_pct": 87.5
           }
-        ]
+        ],
+        "dense_keys": {
+          "sink": 4,
+          "window": 32
+        }
       },
-      "output_path": "compression_topics/kl_greedy/results/codellama/vector_nowindow/tasks/humaneval_p70.json",
+      "output_path": "compression_topics/kl_greedy/results/codellama/vector_window/tasks/humaneval_p70.json",
       "metadata": {
         "kv_budget": 0.7,
         "kv_compression": 0.701171875
@@ -964,7 +1000,7 @@
       "confirm_run_unsafe_code": true
     },
     {
-      "name": "codellama_vector_nowindow_humaneval_p75",
+      "name": "codellama_vector_window_humaneval_p75",
       "kv": {
         "pipeline": [
           {
@@ -1061,9 +1097,13 @@
             ],
             "prune_pct": 87.5
           }
-        ]
+        ],
+        "dense_keys": {
+          "sink": 4,
+          "window": 32
+        }
       },
-      "output_path": "compression_topics/kl_greedy/results/codellama/vector_nowindow/tasks/humaneval_p75.json",
+      "output_path": "compression_topics/kl_greedy/results/codellama/vector_window/tasks/humaneval_p75.json",
       "metadata": {
         "kv_budget": 0.75,
         "kv_compression": 0.75
@@ -1078,7 +1118,7 @@
       "confirm_run_unsafe_code": true
     },
     {
-      "name": "codellama_vector_nowindow_humaneval_p80",
+      "name": "codellama_vector_window_humaneval_p80",
       "kv": {
         "pipeline": [
           {
@@ -1167,9 +1207,13 @@
             ],
             "prune_pct": 87.5
           }
-        ]
+        ],
+        "dense_keys": {
+          "sink": 4,
+          "window": 32
+        }
       },
-      "output_path": "compression_topics/kl_greedy/results/codellama/vector_nowindow/tasks/humaneval_p80.json",
+      "output_path": "compression_topics/kl_greedy/results/codellama/vector_window/tasks/humaneval_p80.json",
       "metadata": {
         "kv_budget": 0.8,
         "kv_compression": 0.80078125
