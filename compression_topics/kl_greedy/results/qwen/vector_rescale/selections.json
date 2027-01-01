@@ -1,0 +1,2153 @@
+[
+  {
+    "tag": "p10",
+    "budget": 0.1,
+    "compression": 0.10546875,
+    "levels": [
+      25,
+      37.5,
+      50,
+      62.5,
+      75,
+      87.5
+    ],
+    "kv_layers": [
+      3,
+      7,
+      11,
+      15,
+      19,
+      23,
+      27,
+      31
+    ],
+    "assignment": [
+      {
+        "layer": 19,
+        "target": "v",
+        "level": 37.5
+      },
+      {
+        "layer": 23,
+        "target": "k",
+        "level": 37.5
+      },
+      {
+        "layer": 23,
+        "target": "v",
+        "level": 50
+      },
+      {
+        "layer": 27,
+        "target": "v",
+        "level": 50
+      },
+      {
+        "layer": 31,
+        "target": "k",
+        "level": 25
+      }
+    ],
+    "kv": {
+      "pipeline": [
+        {
+          "method": "vector_compress",
+          "k_layers": [
+            31
+          ],
+          "v_layers": [],
+          "prune_pct": 25,
+          "rescale": "length"
+        },
+        {
+          "method": "vector_compress",
+          "k_layers": [
+            23
+          ],
+          "v_layers": [
+            19
+          ],
+          "prune_pct": 37.5,
+          "rescale": "length"
+        },
+        {
+          "method": "vector_compress",
+          "k_layers": [],
+          "v_layers": [
+            23,
+            27
+          ],
+          "prune_pct": 50,
+          "rescale": "length"
+        }
+      ]
+    },
+    "calibration_kv": {
+      "pipeline": [
+        {
+          "method": "vector_compress",
+          "k_layers": [
+            31
+          ],
+          "v_layers": [],
+          "prune_pct": 25,
+          "rescale": "length"
+        },
+        {
+          "method": "vector_compress",
+          "k_layers": [
+            23
+          ],
+          "v_layers": [
+            19
+          ],
+          "prune_pct": 37.5,
+          "rescale": "length"
+        },
+        {
+          "method": "vector_compress",
+          "k_layers": [],
+          "v_layers": [
+            23,
+            27
+          ],
+          "prune_pct": 50,
+          "rescale": "length"
+        }
+      ]
+    },
+    "calibration": {
+      "allocator": "greedy_isolated_kl",
+      "score": "kl_mean (4 domains, / reference map)",
+      "sum_of_slot_scores": 0.398285982403639,
+      "reference_level": 37,
+      "reference_kl": {
+        "arc_5shot": 0.017115691927756416,
+        "gsm8k": 0.0037061581219859363,
+        "mbpp": 0.004636475996676381,
+        "wikitext": 0.005063462986072409
+      }
+    }
+  },
+  {
+    "tag": "p20",
+    "budget": 0.2,
+    "compression": 0.20703125,
+    "levels": [
+      25,
+      37.5,
+      50,
+      62.5,
+      75,
+      87.5
+    ],
+    "kv_layers": [
+      3,
+      7,
+      11,
+      15,
+      19,
+      23,
+      27,
+      31
+    ],
+    "assignment": [
+      {
+        "layer": 11,
+        "target": "v",
+        "level": 37.5
+      },
+      {
+        "layer": 15,
+        "target": "k",
+        "level": 37.5
+      },
+      {
+        "layer": 15,
+        "target": "v",
+        "level": 37.5
+      },
+      {
+        "layer": 19,
+        "target": "k",
+        "level": 25
+      },
+      {
+        "layer": 19,
+        "target": "v",
+        "level": 37.5
+      },
+      {
+        "layer": 23,
+        "target": "k",
+        "level": 37.5
+      },
+      {
+        "layer": 23,
+        "target": "v",
+        "level": 50
+      },
+      {
+        "layer": 27,
+        "target": "k",
+        "level": 25
+      },
+      {
+        "layer": 27,
+        "target": "v",
+        "level": 50
+      },
+      {
+        "layer": 31,
+        "target": "k",
+        "level": 37.5
+      },
+      {
+        "layer": 31,
+        "target": "v",
+        "level": 25
+      }
+    ],
+    "kv": {
+      "pipeline": [
+        {
+          "method": "vector_compress",
+          "k_layers": [
+            19,
+            27
+          ],
+          "v_layers": [
+            31
+          ],
+          "prune_pct": 25,
+          "rescale": "length"
+        },
+        {
+          "method": "vector_compress",
+          "k_layers": [
+            15,
+            23,
+            31
+          ],
+          "v_layers": [
+            11,
+            15,
+            19
+          ],
+          "prune_pct": 37.5,
+          "rescale": "length"
+        },
+        {
+          "method": "vector_compress",
+          "k_layers": [],
+          "v_layers": [
+            23,
+            27
+          ],
+          "prune_pct": 50,
+          "rescale": "length"
+        }
+      ]
+    },
+    "calibration_kv": {
+      "pipeline": [
+        {
+          "method": "vector_compress",
+          "k_layers": [
+            19,
+            27
+          ],
+          "v_layers": [
+            31
+          ],
+          "prune_pct": 25,
+          "rescale": "length"
+        },
+        {
+          "method": "vector_compress",
+          "k_layers": [
+            15,
+            23,
+            31
+          ],
+          "v_layers": [
+            11,
+            15,
+            19
+          ],
+          "prune_pct": 37.5,
+          "rescale": "length"
+        },
+        {
+          "method": "vector_compress",
+          "k_layers": [],
+          "v_layers": [
+            23,
+            27
+          ],
+          "prune_pct": 50,
+          "rescale": "length"
+        }
+      ]
+    },
+    "calibration": {
+      "allocator": "greedy_isolated_kl",
+      "score": "kl_mean (4 domains, / reference map)",
+      "sum_of_slot_scores": 0.9467696291593122,
+      "reference_level": 37,
+      "reference_kl": {
+        "arc_5shot": 0.017115691927756416,
+        "gsm8k": 0.0037061581219859363,
+        "mbpp": 0.004636475996676381,
+        "wikitext": 0.005063462986072409
+      }
+    }
+  },
+  {
+    "tag": "p30",
+    "budget": 0.3,
+    "compression": 0.3046875,
+    "levels": [
+      25,
+      37.5,
+      50,
+      62.5,
+      75,
+      87.5
+    ],
+    "kv_layers": [
+      3,
+      7,
+      11,
+      15,
+      19,
+      23,
+      27,
+      31
+    ],
+    "assignment": [
+      {
+        "layer": 3,
+        "target": "k",
+        "level": 25
+      },
+      {
+        "layer": 3,
+        "target": "v",
+        "level": 37.5
+      },
+      {
+        "layer": 7,
+        "target": "k",
+        "level": 25
+      },
+      {
+        "layer": 7,
+        "target": "v",
+        "level": 37.5
+      },
+      {
+        "layer": 11,
+        "target": "k",
+        "level": 37.5
+      },
+      {
+        "layer": 11,
+        "target": "v",
+        "level": 37.5
+      },
+      {
+        "layer": 15,
+        "target": "k",
+        "level": 37.5
+      },
+      {
+        "layer": 15,
+        "target": "v",
+        "level": 37.5
+      },
+      {
+        "layer": 19,
+        "target": "k",
+        "level": 37.5
+      },
+      {
+        "layer": 19,
+        "target": "v",
+        "level": 37.5
+      },
+      {
+        "layer": 23,
+        "target": "k",
+        "level": 37.5
+      },
+      {
+        "layer": 23,
+        "target": "v",
+        "level": 50
+      },
+      {
+        "layer": 27,
+        "target": "k",
+        "level": 37.5
+      },
+      {
+        "layer": 27,
+        "target": "v",
+        "level": 50
+      },
+      {
+        "layer": 31,
+        "target": "k",
+        "level": 37.5
+      },
+      {
+        "layer": 31,
+        "target": "v",
+        "level": 25
+      }
+    ],
+    "kv": {
+      "pipeline": [
+        {
+          "method": "vector_compress",
+          "k_layers": [
+            3,
+            7
+          ],
+          "v_layers": [
+            31
+          ],
+          "prune_pct": 25,
+          "rescale": "length"
+        },
+        {
+          "method": "vector_compress",
+          "k_layers": [
+            11,
+            15,
+            19,
+            23,
+            27,
+            31
+          ],
+          "v_layers": [
+            3,
+            7,
+            11,
+            15,
+            19
+          ],
+          "prune_pct": 37.5,
+          "rescale": "length"
+        },
+        {
+          "method": "vector_compress",
+          "k_layers": [],
+          "v_layers": [
+            23,
+            27
+          ],
+          "prune_pct": 50,
+          "rescale": "length"
+        }
+      ]
+    },
+    "calibration_kv": {
+      "pipeline": [
+        {
+          "method": "vector_compress",
+          "k_layers": [
+            3,
+            7
+          ],
+          "v_layers": [
+            31
+          ],
+          "prune_pct": 25,
+          "rescale": "length"
+        },
+        {
+          "method": "vector_compress",
+          "k_layers": [
+            11,
+            15,
+            19,
+            23,
+            27,
+            31
+          ],
+          "v_layers": [
+            3,
+            7,
+            11,
+            15,
+            19
+          ],
+          "prune_pct": 37.5,
+          "rescale": "length"
+        },
+        {
+          "method": "vector_compress",
+          "k_layers": [],
+          "v_layers": [
+            23,
+            27
+          ],
+          "prune_pct": 50,
+          "rescale": "length"
+        }
+      ]
+    },
+    "calibration": {
+      "allocator": "greedy_isolated_kl",
+      "score": "kl_mean (4 domains, / reference map)",
+      "sum_of_slot_scores": 1.6563478024484368,
+      "reference_level": 37,
+      "reference_kl": {
+        "arc_5shot": 0.017115691927756416,
+        "gsm8k": 0.0037061581219859363,
+        "mbpp": 0.004636475996676381,
+        "wikitext": 0.005063462986072409
+      }
+    }
+  },
+  {
+    "tag": "p40",
+    "budget": 0.4,
+    "compression": 0.40625,
+    "levels": [
+      25,
+      37.5,
+      50,
+      62.5,
+      75,
+      87.5
+    ],
+    "kv_layers": [
+      3,
+      7,
+      11,
+      15,
+      19,
+      23,
+      27,
+      31
+    ],
+    "assignment": [
+      {
+        "layer": 3,
+        "target": "k",
+        "level": 37.5
+      },
+      {
+        "layer": 3,
+        "target": "v",
+        "level": 37.5
+      },
+      {
+        "layer": 7,
+        "target": "k",
+        "level": 37.5
+      },
+      {
+        "layer": 7,
+        "target": "v",
+        "level": 50
+      },
+      {
+        "layer": 11,
+        "target": "k",
+        "level": 50
+      },
+      {
+        "layer": 11,
+        "target": "v",
+        "level": 50
+      },
+      {
+        "layer": 15,
+        "target": "k",
+        "level": 50
+      },
+      {
+        "layer": 15,
+        "target": "v",
+        "level": 50
+      },
+      {
+        "layer": 19,
+        "target": "k",
+        "level": 37.5
+      },
+      {
+        "layer": 19,
+        "target": "v",
+        "level": 50
+      },
+      {
+        "layer": 23,
+        "target": "k",
+        "level": 50
+      },
+      {
+        "layer": 23,
+        "target": "v",
+        "level": 62.5
+      },
+      {
+        "layer": 27,
+        "target": "k",
+        "level": 37.5
+      },
+      {
+        "layer": 27,
+        "target": "v",
+        "level": 62.5
+      },
+      {
+        "layer": 31,
+        "target": "k",
+        "level": 50
+      },
+      {
+        "layer": 31,
+        "target": "v",
+        "level": 37.5
+      }
+    ],
+    "kv": {
+      "pipeline": [
+        {
+          "method": "vector_compress",
+          "k_layers": [
+            3,
+            7,
+            19,
+            27
+          ],
+          "v_layers": [
+            3,
+            31
+          ],
+          "prune_pct": 37.5,
+          "rescale": "length"
+        },
+        {
+          "method": "vector_compress",
+          "k_layers": [
+            11,
+            15,
+            23,
+            31
+          ],
+          "v_layers": [
+            7,
+            11,
+            15,
+            19
+          ],
+          "prune_pct": 50,
+          "rescale": "length"
+        },
+        {
+          "method": "vector_compress",
+          "k_layers": [],
+          "v_layers": [
+            23,
+            27
+          ],
+          "prune_pct": 62.5,
+          "rescale": "length"
+        }
+      ]
+    },
+    "calibration_kv": {
+      "pipeline": [
+        {
+          "method": "vector_compress",
+          "k_layers": [
+            3,
+            7,
+            19,
+            27
+          ],
+          "v_layers": [
+            3,
+            31
+          ],
+          "prune_pct": 37.5,
+          "rescale": "length"
+        },
+        {
+          "method": "vector_compress",
+          "k_layers": [
+            11,
+            15,
+            23,
+            31
+          ],
+          "v_layers": [
+            7,
+            11,
+            15,
+            19
+          ],
+          "prune_pct": 50,
+          "rescale": "length"
+        },
+        {
+          "method": "vector_compress",
+          "k_layers": [],
+          "v_layers": [
+            23,
+            27
+          ],
+          "prune_pct": 62.5,
+          "rescale": "length"
+        }
+      ]
+    },
+    "calibration": {
+      "allocator": "greedy_isolated_kl",
+      "score": "kl_mean (4 domains, / reference map)",
+      "sum_of_slot_scores": 2.8316800633928283,
+      "reference_level": 37,
+      "reference_kl": {
+        "arc_5shot": 0.017115691927756416,
+        "gsm8k": 0.0037061581219859363,
+        "mbpp": 0.004636475996676381,
+        "wikitext": 0.005063462986072409
+      }
+    }
+  },
+  {
+    "tag": "p50",
+    "budget": 0.5,
+    "compression": 0.5,
+    "levels": [
+      25,
+      37.5,
+      50,
+      62.5,
+      75,
+      87.5
+    ],
+    "kv_layers": [
+      3,
+      7,
+      11,
+      15,
+      19,
+      23,
+      27,
+      31
+    ],
+    "assignment": [
+      {
+        "layer": 3,
+        "target": "k",
+        "level": 50
+      },
+      {
+        "layer": 3,
+        "target": "v",
+        "level": 50
+      },
+      {
+        "layer": 7,
+        "target": "k",
+        "level": 50
+      },
+      {
+        "layer": 7,
+        "target": "v",
+        "level": 50
+      },
+      {
+        "layer": 11,
+        "target": "k",
+        "level": 50
+      },
+      {
+        "layer": 11,
+        "target": "v",
+        "level": 50
+      },
+      {
+        "layer": 15,
+        "target": "k",
+        "level": 50
+      },
+      {
+        "layer": 15,
+        "target": "v",
+        "level": 62.5
+      },
+      {
+        "layer": 19,
+        "target": "k",
+        "level": 50
+      },
+      {
+        "layer": 19,
+        "target": "v",
+        "level": 62.5
+      },
+      {
+        "layer": 23,
+        "target": "k",
+        "level": 62.5
+      },
+      {
+        "layer": 23,
+        "target": "v",
+        "level": 75
+      },
+      {
+        "layer": 27,
+        "target": "k",
+        "level": 50
+      },
+      {
+        "layer": 27,
+        "target": "v",
+        "level": 75
+      },
+      {
+        "layer": 31,
+        "target": "k",
+        "level": 62.5
+      },
+      {
+        "layer": 31,
+        "target": "v",
+        "level": 50
+      }
+    ],
+    "kv": {
+      "pipeline": [
+        {
+          "method": "vector_compress",
+          "k_layers": [
+            3,
+            7,
+            11,
+            15,
+            19,
+            27
+          ],
+          "v_layers": [
+            3,
+            7,
+            11,
+            31
+          ],
+          "prune_pct": 50,
+          "rescale": "length"
+        },
+        {
+          "method": "vector_compress",
+          "k_layers": [
+            23,
+            31
+          ],
+          "v_layers": [
+            15,
+            19
+          ],
+          "prune_pct": 62.5,
+          "rescale": "length"
+        },
+        {
+          "method": "vector_compress",
+          "k_layers": [],
+          "v_layers": [
+            23,
+            27
+          ],
+          "prune_pct": 75,
+          "rescale": "length"
+        }
+      ]
+    },
+    "calibration_kv": {
+      "pipeline": [
+        {
+          "method": "vector_compress",
+          "k_layers": [
+            3,
+            7,
+            11,
+            15,
+            19,
+            27
+          ],
+          "v_layers": [
+            3,
+            7,
+            11,
+            31
+          ],
+          "prune_pct": 50,
+          "rescale": "length"
+        },
+        {
+          "method": "vector_compress",
+          "k_layers": [
+            23,
+            31
+          ],
+          "v_layers": [
+            15,
+            19
+          ],
+          "prune_pct": 62.5,
+          "rescale": "length"
+        },
+        {
+          "method": "vector_compress",
+          "k_layers": [],
+          "v_layers": [
+            23,
+            27
+          ],
+          "prune_pct": 75,
+          "rescale": "length"
+        }
+      ]
+    },
+    "calibration": {
+      "allocator": "greedy_isolated_kl",
+      "score": "kl_mean (4 domains, / reference map)",
+      "sum_of_slot_scores": 4.961107167449815,
+      "reference_level": 37,
+      "reference_kl": {
+        "arc_5shot": 0.017115691927756416,
+        "gsm8k": 0.0037061581219859363,
+        "mbpp": 0.004636475996676381,
+        "wikitext": 0.005063462986072409
+      }
+    }
+  },
+  {
+    "tag": "p55",
+    "budget": 0.55,
+    "compression": 0.5546875,
+    "levels": [
+      25,
+      37.5,
+      50,
+      62.5,
+      75,
+      87.5
+    ],
+    "kv_layers": [
+      3,
+      7,
+      11,
+      15,
+      19,
+      23,
+      27,
+      31
+    ],
+    "assignment": [
+      {
+        "layer": 3,
+        "target": "k",
+        "level": 50
+      },
+      {
+        "layer": 3,
+        "target": "v",
+        "level": 62.5
+      },
+      {
+        "layer": 7,
+        "target": "k",
+        "level": 50
+      },
+      {
+        "layer": 7,
+        "target": "v",
+        "level": 62.5
+      },
+      {
+        "layer": 11,
+        "target": "k",
+        "level": 62.5
+      },
+      {
+        "layer": 11,
+        "target": "v",
+        "level": 62.5
+      },
+      {
+        "layer": 15,
+        "target": "k",
+        "level": 62.5
+      },
+      {
+        "layer": 15,
+        "target": "v",
+        "level": 62.5
+      },
+      {
+        "layer": 19,
+        "target": "k",
+        "level": 62.5
+      },
+      {
+        "layer": 19,
+        "target": "v",
+        "level": 62.5
+      },
+      {
+        "layer": 23,
+        "target": "k",
+        "level": 62.5
+      },
+      {
+        "layer": 23,
+        "target": "v",
+        "level": 75
+      },
+      {
+        "layer": 27,
+        "target": "k",
+        "level": 62.5
+      },
+      {
+        "layer": 27,
+        "target": "v",
+        "level": 75
+      },
+      {
+        "layer": 31,
+        "target": "k",
+        "level": 62.5
+      },
+      {
+        "layer": 31,
+        "target": "v",
+        "level": 50
+      }
+    ],
+    "kv": {
+      "pipeline": [
+        {
+          "method": "vector_compress",
+          "k_layers": [
+            3,
+            7
+          ],
+          "v_layers": [
+            31
+          ],
+          "prune_pct": 50,
+          "rescale": "length"
+        },
+        {
+          "method": "vector_compress",
+          "k_layers": [
+            11,
+            15,
+            19,
+            23,
+            27,
+            31
+          ],
+          "v_layers": [
+            3,
+            7,
+            11,
+            15,
+            19
+          ],
+          "prune_pct": 62.5,
+          "rescale": "length"
+        },
+        {
+          "method": "vector_compress",
+          "k_layers": [],
+          "v_layers": [
+            23,
+            27
+          ],
+          "prune_pct": 75,
+          "rescale": "length"
+        }
+      ]
+    },
+    "calibration_kv": {
+      "pipeline": [
+        {
+          "method": "vector_compress",
+          "k_layers": [
+            3,
+            7
+          ],
+          "v_layers": [
+            31
+          ],
+          "prune_pct": 50,
+          "rescale": "length"
+        },
+        {
+          "method": "vector_compress",
+          "k_layers": [
+            11,
+            15,
+            19,
+            23,
+            27,
+            31
+          ],
+          "v_layers": [
+            3,
+            7,
+            11,
+            15,
+            19
+          ],
+          "prune_pct": 62.5,
+          "rescale": "length"
+        },
+        {
+          "method": "vector_compress",
+          "k_layers": [],
+          "v_layers": [
+            23,
+            27
+          ],
+          "prune_pct": 75,
+          "rescale": "length"
+        }
+      ]
+    },
+    "calibration": {
+      "allocator": "greedy_isolated_kl",
+      "score": "kl_mean (4 domains, / reference map)",
+      "sum_of_slot_scores": 6.8554295686159366,
+      "reference_level": 37,
+      "reference_kl": {
+        "arc_5shot": 0.017115691927756416,
+        "gsm8k": 0.0037061581219859363,
+        "mbpp": 0.004636475996676381,
+        "wikitext": 0.005063462986072409
+      }
+    }
+  },
+  {
+    "tag": "p60",
+    "budget": 0.6,
+    "compression": 0.6015625,
+    "levels": [
+      25,
+      37.5,
+      50,
+      62.5,
+      75,
+      87.5
+    ],
+    "kv_layers": [
+      3,
+      7,
+      11,
+      15,
+      19,
+      23,
+      27,
+      31
+    ],
+    "assignment": [
+      {
+        "layer": 3,
+        "target": "k",
+        "level": 62.5
+      },
+      {
+        "layer": 3,
+        "target": "v",
+        "level": 62.5
+      },
+      {
+        "layer": 7,
+        "target": "k",
+        "level": 62.5
+      },
+      {
+        "layer": 7,
+        "target": "v",
+        "level": 62.5
+      },
+      {
+        "layer": 11,
+        "target": "k",
+        "level": 62.5
+      },
+      {
+        "layer": 11,
+        "target": "v",
+        "level": 62.5
+      },
+      {
+        "layer": 15,
+        "target": "k",
+        "level": 62.5
+      },
+      {
+        "layer": 15,
+        "target": "v",
+        "level": 62.5
+      },
+      {
+        "layer": 19,
+        "target": "k",
+        "level": 62.5
+      },
+      {
+        "layer": 19,
+        "target": "v",
+        "level": 62.5
+      },
+      {
+        "layer": 23,
+        "target": "k",
+        "level": 75
+      },
+      {
+        "layer": 23,
+        "target": "v",
+        "level": 75
+      },
+      {
+        "layer": 27,
+        "target": "k",
+        "level": 62.5
+      },
+      {
+        "layer": 27,
+        "target": "v",
+        "level": 87.5
+      },
+      {
+        "layer": 31,
+        "target": "k",
+        "level": 75
+      },
+      {
+        "layer": 31,
+        "target": "v",
+        "level": 62.5
+      }
+    ],
+    "kv": {
+      "pipeline": [
+        {
+          "method": "vector_compress",
+          "k_layers": [
+            3,
+            7,
+            11,
+            15,
+            19,
+            27
+          ],
+          "v_layers": [
+            3,
+            7,
+            11,
+            15,
+            19,
+            31
+          ],
+          "prune_pct": 62.5,
+          "rescale": "length"
+        },
+        {
+          "method": "vector_compress",
+          "k_layers": [
+            23,
+            31
+          ],
+          "v_layers": [
+            23
+          ],
+          "prune_pct": 75,
+          "rescale": "length"
+        },
+        {
+          "method": "vector_compress",
+          "k_layers": [],
+          "v_layers": [
+            27
+          ],
+          "prune_pct": 87.5,
+          "rescale": "length"
+        }
+      ]
+    },
+    "calibration_kv": {
+      "pipeline": [
+        {
+          "method": "vector_compress",
+          "k_layers": [
+            3,
+            7,
+            11,
+            15,
+            19,
+            27
+          ],
+          "v_layers": [
+            3,
+            7,
+            11,
+            15,
+            19,
+            31
+          ],
+          "prune_pct": 62.5,
+          "rescale": "length"
+        },
+        {
+          "method": "vector_compress",
+          "k_layers": [
+            23,
+            31
+          ],
+          "v_layers": [
+            23
+          ],
+          "prune_pct": 75,
+          "rescale": "length"
+        },
+        {
+          "method": "vector_compress",
+          "k_layers": [],
+          "v_layers": [
+            27
+          ],
+          "prune_pct": 87.5,
+          "rescale": "length"
+        }
+      ]
+    },
+    "calibration": {
+      "allocator": "greedy_isolated_kl",
+      "score": "kl_mean (4 domains, / reference map)",
+      "sum_of_slot_scores": 9.274001408075776,
+      "reference_level": 37,
+      "reference_kl": {
+        "arc_5shot": 0.017115691927756416,
+        "gsm8k": 0.0037061581219859363,
+        "mbpp": 0.004636475996676381,
+        "wikitext": 0.005063462986072409
+      }
+    }
+  },
+  {
+    "tag": "p65",
+    "budget": 0.65,
+    "compression": 0.65625,
+    "levels": [
+      25,
+      37.5,
+      50,
+      62.5,
+      75,
+      87.5
+    ],
+    "kv_layers": [
+      3,
+      7,
+      11,
+      15,
+      19,
+      23,
+      27,
+      31
+    ],
+    "assignment": [
+      {
+        "layer": 3,
+        "target": "k",
+        "level": 62.5
+      },
+      {
+        "layer": 3,
+        "target": "v",
+        "level": 62.5
+      },
+      {
+        "layer": 7,
+        "target": "k",
+        "level": 62.5
+      },
+      {
+        "layer": 7,
+        "target": "v",
+        "level": 75
+      },
+      {
+        "layer": 11,
+        "target": "k",
+        "level": 62.5
+      },
+      {
+        "layer": 11,
+        "target": "v",
+        "level": 75
+      },
+      {
+        "layer": 15,
+        "target": "k",
+        "level": 75
+      },
+      {
+        "layer": 15,
+        "target": "v",
+        "level": 75
+      },
+      {
+        "layer": 19,
+        "target": "k",
+        "level": 62.5
+      },
+      {
+        "layer": 19,
+        "target": "v",
+        "level": 75
+      },
+      {
+        "layer": 23,
+        "target": "k",
+        "level": 75
+      },
+      {
+        "layer": 23,
+        "target": "v",
+        "level": 87.5
+      },
+      {
+        "layer": 27,
+        "target": "k",
+        "level": 75
+      },
+      {
+        "layer": 27,
+        "target": "v",
+        "level": 87.5
+      },
+      {
+        "layer": 31,
+        "target": "k",
+        "level": 75
+      },
+      {
+        "layer": 31,
+        "target": "v",
+        "level": 62.5
+      }
+    ],
+    "kv": {
+      "pipeline": [
+        {
+          "method": "vector_compress",
+          "k_layers": [
+            3,
+            7,
+            11,
+            19
+          ],
+          "v_layers": [
+            3,
+            31
+          ],
+          "prune_pct": 62.5,
+          "rescale": "length"
+        },
+        {
+          "method": "vector_compress",
+          "k_layers": [
+            15,
+            23,
+            27,
+            31
+          ],
+          "v_layers": [
+            7,
+            11,
+            15,
+            19
+          ],
+          "prune_pct": 75,
+          "rescale": "length"
+        },
+        {
+          "method": "vector_compress",
+          "k_layers": [],
+          "v_layers": [
+            23,
+            27
+          ],
+          "prune_pct": 87.5,
+          "rescale": "length"
+        }
+      ]
+    },
+    "calibration_kv": {
+      "pipeline": [
+        {
+          "method": "vector_compress",
+          "k_layers": [
+            3,
+            7,
+            11,
+            19
+          ],
+          "v_layers": [
+            3,
+            31
+          ],
+          "prune_pct": 62.5,
+          "rescale": "length"
+        },
+        {
+          "method": "vector_compress",
+          "k_layers": [
+            15,
+            23,
+            27,
+            31
+          ],
+          "v_layers": [
+            7,
+            11,
+            15,
+            19
+          ],
+          "prune_pct": 75,
+          "rescale": "length"
+        },
+        {
+          "method": "vector_compress",
+          "k_layers": [],
+          "v_layers": [
+            23,
+            27
+          ],
+          "prune_pct": 87.5,
+          "rescale": "length"
+        }
+      ]
+    },
+    "calibration": {
+      "allocator": "greedy_isolated_kl",
+      "score": "kl_mean (4 domains, / reference map)",
+      "sum_of_slot_scores": 13.36148108561383,
+      "reference_level": 37,
+      "reference_kl": {
+        "arc_5shot": 0.017115691927756416,
+        "gsm8k": 0.0037061581219859363,
+        "mbpp": 0.004636475996676381,
+        "wikitext": 0.005063462986072409
+      }
+    }
+  },
+  {
+    "tag": "p70",
+    "budget": 0.7,
+    "compression": 0.703125,
+    "levels": [
+      25,
+      37.5,
+      50,
+      62.5,
+      75,
+      87.5
+    ],
+    "kv_layers": [
+      3,
+      7,
+      11,
+      15,
+      19,
+      23,
+      27,
+      31
+    ],
+    "assignment": [
+      {
+        "layer": 3,
+        "target": "k",
+        "level": 75
+      },
+      {
+        "layer": 3,
+        "target": "v",
+        "level": 75
+      },
+      {
+        "layer": 7,
+        "target": "k",
+        "level": 75
+      },
+      {
+        "layer": 7,
+        "target": "v",
+        "level": 75
+      },
+      {
+        "layer": 11,
+        "target": "k",
+        "level": 75
+      },
+      {
+        "layer": 11,
+        "target": "v",
+        "level": 75
+      },
+      {
+        "layer": 15,
+        "target": "k",
+        "level": 75
+      },
+      {
+        "layer": 15,
+        "target": "v",
+        "level": 75
+      },
+      {
+        "layer": 19,
+        "target": "k",
+        "level": 75
+      },
+      {
+        "layer": 19,
+        "target": "v",
+        "level": 75
+      },
+      {
+        "layer": 23,
+        "target": "k",
+        "level": 87.5
+      },
+      {
+        "layer": 23,
+        "target": "v",
+        "level": 87.5
+      },
+      {
+        "layer": 27,
+        "target": "k",
+        "level": 75
+      },
+      {
+        "layer": 27,
+        "target": "v",
+        "level": 87.5
+      },
+      {
+        "layer": 31,
+        "target": "k",
+        "level": 75
+      },
+      {
+        "layer": 31,
+        "target": "v",
+        "level": 62.5
+      }
+    ],
+    "kv": {
+      "pipeline": [
+        {
+          "method": "vector_compress",
+          "k_layers": [],
+          "v_layers": [
+            31
+          ],
+          "prune_pct": 62.5,
+          "rescale": "length"
+        },
+        {
+          "method": "vector_compress",
+          "k_layers": [
+            3,
+            7,
+            11,
+            15,
+            19,
+            27,
+            31
+          ],
+          "v_layers": [
+            3,
+            7,
+            11,
+            15,
+            19
+          ],
+          "prune_pct": 75,
+          "rescale": "length"
+        },
+        {
+          "method": "vector_compress",
+          "k_layers": [
+            23
+          ],
+          "v_layers": [
+            23,
+            27
+          ],
+          "prune_pct": 87.5,
+          "rescale": "length"
+        }
+      ]
+    },
+    "calibration_kv": {
+      "pipeline": [
+        {
+          "method": "vector_compress",
+          "k_layers": [],
+          "v_layers": [
+            31
+          ],
+          "prune_pct": 62.5,
+          "rescale": "length"
+        },
+        {
+          "method": "vector_compress",
+          "k_layers": [
+            3,
+            7,
+            11,
+            15,
+            19,
+            27,
+            31
+          ],
+          "v_layers": [
+            3,
+            7,
+            11,
+            15,
+            19
+          ],
+          "prune_pct": 75,
+          "rescale": "length"
+        },
+        {
+          "method": "vector_compress",
+          "k_layers": [
+            23
+          ],
+          "v_layers": [
+            23,
+            27
+          ],
+          "prune_pct": 87.5,
+          "rescale": "length"
+        }
+      ]
+    },
+    "calibration": {
+      "allocator": "greedy_isolated_kl",
+      "score": "kl_mean (4 domains, / reference map)",
+      "sum_of_slot_scores": 18.14200892769763,
+      "reference_level": 37,
+      "reference_kl": {
+        "arc_5shot": 0.017115691927756416,
+        "gsm8k": 0.0037061581219859363,
+        "mbpp": 0.004636475996676381,
+        "wikitext": 0.005063462986072409
+      }
+    }
+  },
+  {
+    "tag": "p75",
+    "budget": 0.75,
+    "compression": 0.75,
+    "levels": [
+      25,
+      37.5,
+      50,
+      62.5,
+      75,
+      87.5
+    ],
+    "kv_layers": [
+      3,
+      7,
+      11,
+      15,
+      19,
+      23,
+      27,
+      31
+    ],
+    "assignment": [
+      {
+        "layer": 3,
+        "target": "k",
+        "level": 75
+      },
+      {
+        "layer": 3,
+        "target": "v",
+        "level": 75
+      },
+      {
+        "layer": 7,
+        "target": "k",
+        "level": 75
+      },
+      {
+        "layer": 7,
+        "target": "v",
+        "level": 75
+      },
+      {
+        "layer": 11,
+        "target": "k",
+        "level": 75
+      },
+      {
+        "layer": 11,
+        "target": "v",
+        "level": 87.5
+      },
+      {
+        "layer": 15,
+        "target": "k",
+        "level": 87.5
+      },
+      {
+        "layer": 15,
+        "target": "v",
+        "level": 75
+      },
+      {
+        "layer": 19,
+        "target": "k",
+        "level": 75
+      },
+      {
+        "layer": 19,
+        "target": "v",
+        "level": 87.5
+      },
+      {
+        "layer": 23,
+        "target": "k",
+        "level": 87.5
+      },
+      {
+        "layer": 23,
+        "target": "v",
+        "level": 87.5
+      },
+      {
+        "layer": 27,
+        "target": "k",
+        "level": 87.5
+      },
+      {
+        "layer": 27,
+        "target": "v",
+        "level": 87.5
+      },
+      {
+        "layer": 31,
+        "target": "k",
+        "level": 87.5
+      },
+      {
+        "layer": 31,
+        "target": "v",
+        "level": 75
+      }
+    ],
+    "kv": {
+      "pipeline": [
+        {
+          "method": "vector_compress",
+          "k_layers": [
+            3,
+            7,
+            11,
+            19
+          ],
+          "v_layers": [
+            3,
+            7,
+            15,
+            31
+          ],
+          "prune_pct": 75,
+          "rescale": "length"
+        },
+        {
+          "method": "vector_compress",
+          "k_layers": [
+            15,
+            23,
+            27,
+            31
+          ],
+          "v_layers": [
+            11,
+            19,
+            23,
+            27
+          ],
+          "prune_pct": 87.5,
+          "rescale": "length"
+        }
+      ]
+    },
+    "calibration_kv": {
+      "pipeline": [
+        {
+          "method": "vector_compress",
+          "k_layers": [
+            3,
+            7,
+            11,
+            19
+          ],
+          "v_layers": [
+            3,
+            7,
+            15,
+            31
+          ],
+          "prune_pct": 75,
+          "rescale": "length"
+        },
+        {
+          "method": "vector_compress",
+          "k_layers": [
+            15,
+            23,
+            27,
+            31
+          ],
+          "v_layers": [
+            11,
+            19,
+            23,
+            27
+          ],
+          "prune_pct": 87.5,
+          "rescale": "length"
+        }
+      ]
+    },
+    "calibration": {
+      "allocator": "greedy_isolated_kl",
+      "score": "kl_mean (4 domains, / reference map)",
+      "sum_of_slot_scores": 26.683317842939644,
+      "reference_level": 37,
+      "reference_kl": {
+        "arc_5shot": 0.017115691927756416,
+        "gsm8k": 0.0037061581219859363,
+        "mbpp": 0.004636475996676381,
+        "wikitext": 0.005063462986072409
+      }
+    }
+  },
+  {
+    "tag": "p80",
+    "budget": 0.8,
+    "compression": 0.8046875,
+    "levels": [
+      25,
+      37.5,
+      50,
+      62.5,
+      75,
+      87.5
+    ],
+    "kv_layers": [
+      3,
+      7,
+      11,
+      15,
+      19,
+      23,
+      27,
+      31
+    ],
+    "assignment": [
+      {
+        "layer": 3,
+        "target": "k",
+        "level": 87.5
+      },
+      {
+        "layer": 3,
+        "target": "v",
+        "level": 87.5
+      },
+      {
+        "layer": 7,
+        "target": "k",
+        "level": 75
+      },
+      {
+        "layer": 7,
+        "target": "v",
+        "level": 87.5
+      },
+      {
+        "layer": 11,
+        "target": "k",
+        "level": 87.5
+      },
+      {
+        "layer": 11,
+        "target": "v",
+        "level": 87.5
+      },
+      {
+        "layer": 15,
+        "target": "k",
+        "level": 87.5
+      },
+      {
+        "layer": 15,
+        "target": "v",
+        "level": 87.5
+      },
+      {
+        "layer": 19,
+        "target": "k",
+        "level": 87.5
+      },
+      {
+        "layer": 19,
+        "target": "v",
+        "level": 87.5
+      },
+      {
+        "layer": 23,
+        "target": "k",
+        "level": 87.5
+      },
+      {
+        "layer": 23,
+        "target": "v",
+        "level": 87.5
+      },
+      {
+        "layer": 27,
+        "target": "k",
+        "level": 87.5
+      },
+      {
+        "layer": 27,
+        "target": "v",
+        "level": 87.5
+      },
+      {
+        "layer": 31,
+        "target": "k",
+        "level": 87.5
+      },
+      {
+        "layer": 31,
+        "target": "v",
+        "level": 87.5
+      }
+    ],
+    "kv": {
+      "pipeline": [
+        {
+          "method": "vector_compress",
+          "k_layers": [
+            7
+          ],
+          "v_layers": [],
+          "prune_pct": 75,
+          "rescale": "length"
+        },
+        {
+          "method": "vector_compress",
+          "k_layers": [
+            3,
+            11,
+            15,
+            19,
+            23,
+            27,
+            31
+          ],
+          "v_layers": [
+            3,
+            7,
+            11,
+            15,
+            19,
+            23,
+            27,
+            31
+          ],
+          "prune_pct": 87.5,
+          "rescale": "length"
+        }
+      ]
+    },
+    "calibration_kv": {
+      "pipeline": [
+        {
+          "method": "vector_compress",
+          "k_layers": [
+            7
+          ],
+          "v_layers": [],
+          "prune_pct": 75,
+          "rescale": "length"
+        },
+        {
+          "method": "vector_compress",
+          "k_layers": [
+            3,
+            11,
+            15,
+            19,
+            23,
+            27,
+            31
+          ],
+          "v_layers": [
+            3,
+            7,
+            11,
+            15,
+            19,
+            23,
+            27,
+            31
+          ],
+          "prune_pct": 87.5,
+          "rescale": "length"
+        }
+      ]
+    },
+    "calibration": {
+      "allocator": "greedy_isolated_kl",
+      "score": "kl_mean (4 domains, / reference map)",
+      "sum_of_slot_scores": 41.914366136621254,
+      "reference_level": 37,
+      "reference_kl": {
+        "arc_5shot": 0.017115691927756416,
+        "gsm8k": 0.0037061581219859363,
+        "mbpp": 0.004636475996676381,
+        "wikitext": 0.005063462986072409
+      }
+    }
+  }
+]
